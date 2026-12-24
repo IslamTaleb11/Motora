@@ -88,14 +88,37 @@ The backend follows a layered architecture:
 
 Motora follows a **Database-First** approach. The SQL Server scripts in [`Database/Scripts/`](Database/Scripts) are the source of truth for the schema; EF Core migrations are not used. They create the `Motora` database with 59 tables, indexes, foreign keys, default constraints, and check constraints.
 
-See [`Database/README.md`](Database/README.md) for:
+### Database configuration
 
-- SQL Server requirements and required tools.
-- Step-by-step local database setup in SSMS, script execution order, and an optional `sqlcmd` workflow.
-- Backend connection-string configuration.
-- How initial/reference data is handled and how to submit future database changes.
+1. Install SQL Server 2019 or later (SQL Server 2022+ recommended) and connect with SSMS (or `sqlcmd`).
 
-Schema changes are tracked in [`Database/Changelog.md`](Database/Changelog.md). The database folder contains no production data, credentials, or backup files.
+2. From the repository root, execute the scripts in order (or run them in SSMS):
+
+   ```powershell
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\01_CreateDatabase.sql
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\02_Tables.sql
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\03_ConstraintsAndIndexes.sql
+   ```
+
+   Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all three scripts before running them.
+
+3. Configure the backend connection string through `ConnectionStrings:DefaultConnection`. For local SQL Server Express with Windows authentication:
+
+   ```powershell
+   $env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Database=Motora;Trusted_Connection=True;TrustServerCertificate=True;"
+   ```
+
+   For SQL Server authentication, use placeholders and keep real credentials local:
+
+   ```powershell
+   $env:ConnectionStrings__DefaultConnection = "Server=<server>;Database=Motora;User Id=<user>;Password=<password>;TrustServerCertificate=True;"
+   ```
+
+   `appsettings.json` includes a commented local connection-string example. The backend reads `ConnectionStrings:DefaultConnection` in `Backend/PresentationLayer/PresentationLayer/Program.cs` and does not run EF Core migrations or create the schema automatically. Do not commit real credentials to `appsettings*.json` or any tracked file.
+
+The scripts contain **schema only** (no seed/reference data). A fresh database has no `Roles` rows or admin user; add the required roles (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`) and initial admin/reference records locally before using registration, login, or features that depend on reference data.
+
+See [`Database/README.md`](Database/README.md) for full SSMS setup steps, SQL Server requirements, initial/reference data guidance, and how to submit future database changes. Schema changes are tracked in [`Database/Changelog.md`](Database/Changelog.md). The database folder contains no production data, credentials, or backup files.
 
 ## Repository structure
 
@@ -156,12 +179,12 @@ Motora/
    Minimum required for local development:
 
    ```powershell
-   $env:ConnectionStrings__DefaultConnection = "Server=<server>;Database=<database>;User Id=<user>;Password=<password>;TrustServerCertificate=True;"
+   $env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Database=Motora;Trusted_Connection=True;TrustServerCertificate=True;"
    $env:JwtOptions__SecurityKey = "<strong-random-signing-key>"
    $env:FrontendUrl = "http://localhost:5173"
    ```
 
-   `appsettings.Development.json` sets `FrontendUrl` to `http://localhost:5173`.
+   `appsettings.Development.json` sets `FrontendUrl` to `http://localhost:5173`. See [Database configuration](#database-configuration) for SQL Server authentication and the database setup steps.
 
 2. Prepare the database by following [`Database/README.md`](Database/README.md) and executing `Database/Scripts/01_CreateDatabase.sql`, `02_Tables.sql`, and `03_ConstraintsAndIndexes.sql` in order.
 
