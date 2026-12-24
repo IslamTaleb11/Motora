@@ -260,11 +260,11 @@ Vercel deploys `Frontend/` independently from Azure:
 - Framework preset: Vite (detected from `package.json`)
 - Build command: `npm run build`
 - Output directory: `dist`
-- `Frontend/vercel.json` preserves SPA rewrites and ignores builds when no files changed under the project root.
+- `Frontend/vercel.json` preserves SPA rewrites.
 - Environment variable `VITE_API_URL` must point to the existing Azure backend origin.
 - Existing custom domains (`motora.software`, `www.motora.software`) remain configured in the Vercel project.
 
-Pushing documentation-only changes does not trigger the Azure workflow and is skipped by the Vercel `ignoreCommand`.
+Pushing documentation-only changes does not trigger the Azure workflow.
 
 ## GitHub configuration
 
@@ -289,16 +289,9 @@ Pushing documentation-only changes does not trigger the Azure workflow and is sk
 - Production secrets stay in Azure App Service application settings and GitHub Secrets.
 - The frontend only receives public build-time configuration (`VITE_API_URL`).
 
-## Contribution guidelines
+## Contributing
 
-1. Do not commit secrets or local environment files.
-2. Keep backend changes scoped to `Backend/` and frontend changes scoped to `Frontend/`.
-3. Preserve the layered backend architecture and keep controllers thin.
-4. Follow the existing naming, DTO, service, and repository patterns.
-5. Run validation before committing:
-   - `dotnet build Backend/Motora.slnx`
-   - `cd Frontend && npm run build`
-6. Update documentation when configuration, deployment, or environment variables change.
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions, branch and commit conventions, coding guidelines, testing requirements, security rules, and the Pull Request review process. All Pull Requests should target the `V1` branch and must be reviewed and approved by a maintainer before merging.
 
 ## License
 
