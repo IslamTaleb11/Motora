@@ -6,11 +6,14 @@ import {
   clearTokens,
 } from './tokens.js'
 
+const DEFAULT_API_URL = 'https://motora-api-h3b5deadddbwa0dq.italynorth-01.azurewebsites.net'
+
 // In development the Vite proxy forwards /api to VITE_API_URL, avoiding CORS.
-// Production requests go directly to the configured API origin.
-const baseURL = !import.meta.env.DEV && import.meta.env.VITE_API_URL
-  ? `${import.meta.env.VITE_API_URL}/api`
-  : '/api'
+// Production requests go directly to the configured API origin, falling back to
+// the existing Azure App Service backend when VITE_API_URL is not provided.
+const baseURL = import.meta.env.DEV
+  ? '/api'
+  : `${(import.meta.env.VITE_API_URL || DEFAULT_API_URL).replace(/\/+$/, '')}/api`
 
 const http = axios.create({
   baseURL,

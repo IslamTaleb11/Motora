@@ -5,9 +5,10 @@ import { defineConfig, loadEnv } from 'vite'
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '')
-  // Backend URL, e.g. https://motora-backend-1kib.onrender.com
-  // Set in .env as VITE_API_URL=https://motora-backend-1kib.onrender.com
-  const apiUrl = env.VITE_API_URL || 'https://motora-backend-1kib.onrender.com'
+  // Backend URL. Can be overridden in .env with VITE_API_URL.
+  const apiUrl =
+    env.VITE_API_URL ||
+    'https://motora-api-h3b5deadddbwa0dq.italynorth-01.azurewebsites.net'
 
   return {
     plugins: [vue(), tailwindcss()],
