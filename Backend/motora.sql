@@ -1,0 +1,586 @@
+CREATE TABLE [Customers] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[CustomerCode] VARCHAR(255) NOT NULL,
+	[FirstName] NVARCHAR(255) NOT NULL,
+	[LastName] NVARCHAR(255) NOT NULL,
+	[PhoneNumber] VARCHAR(255) NOT NULL UNIQUE,
+	[SecondaryPhoneNumber] VARCHAR(255),
+	[Email] NVARCHAR(255),
+	[Address] NVARCHAR(255),
+	[Notes] NTEXT(65535),
+	[CreatedAt] DATETIME NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Vehicles] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[CompanyId] INTEGER NOT NULL,
+	[ModelId] INTEGER NOT NULL,
+	[PlateNumber] NVARCHAR(255) NOT NULL,
+	[Year] SMALLINT NOT NULL,
+	[Mileage] INTEGER NOT NULL,
+	[FuelTypeId] INTEGER NOT NULL,
+	[CreatedAt] DATETIME NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Vehicle_companies] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[CompanyName] NVARCHAR(255) NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Vehicle_models] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[ModelName] NVARCHAR(255) NOT NULL,
+	[CompanyId] INTEGER NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [CustomerVehicles] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[CustomerId] INTEGER NOT NULL,
+	[VehicleId] INTEGER NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [CustomerComplaints] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[Name] NVARCHAR(255) NOT NULL,
+	[Description] NTEXT(65535),
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Appointments] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[CustomerId] INTEGER NOT NULL,
+	[VehicleId] INTEGER NOT NULL,
+	[DateTime] DATETIME NOT NULL,
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [AppointmentComplaints] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[AppointmentId] INTEGER NOT NULL,
+	[ComplainId] INTEGER NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [VehicleCheckIns] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[AppointmentId] INTEGER,
+	[VehicleId] INTEGER NOT NULL,
+	[CustomerId] INTEGER NOT NULL,
+	[FuelLevel] DECIMAL NOT NULL,
+	[Notes] NTEXT(65535),
+	[CheckedInAt] DATETIME NOT NULL,
+	[CreatedBy] INTEGER NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [VehicleDamageImages] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[VehicleCheckInId] INTEGER NOT NULL,
+	[ImagePath] NTEXT(65535) NOT NULL,
+	[Description] NTEXT(65535),
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [VehicleInspections] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[VehicleCheckInId] INTEGER NOT NULL,
+	[MechanicId] INTEGER NOT NULL,
+	[GeneralDiagnosis] NTEXT(65535) NOT NULL,
+	[Notes] NTEXT(65535),
+	[InspectedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [InspectionItems] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[Name] NVARCHAR(255) NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [VehicleInspectionItems] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[VehicleInspectionId] INTEGER NOT NULL,
+	[InspectionItemId] INTEGER NOT NULL,
+	[Status] TINYINT NOT NULL,
+	[Notes] NTEXT(65535),
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Parts] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[SKU] NVARCHAR(255) NOT NULL UNIQUE,
+	[Name] NVARCHAR(255) NOT NULL,
+	[CategoryId] INTEGER NOT NULL,
+	[BrandId] INTEGER NOT NULL,
+	[CostPrice] DECIMAL NOT NULL,
+	[SellingPrice] DECIMAL NOT NULL,
+	[QuantityInStock] SMALLINT NOT NULL,
+	[Barcode] NVARCHAR(255),
+	[Description] NTEXT(65535),
+	[IsActive] BIT NOT NULL DEFAULT 1,
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Suppliers] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[Name] NVARCHAR(255) NOT NULL,
+	[Phone] VARCHAR(255) NOT NULL,
+	[Email] NVARCHAR(255),
+	[Address] NTEXT(65535),
+	[TaxNumber] VARCHAR(255),
+	[Notes] NTEXT(65535),
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [PartBrands] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[Name] NVARCHAR(255) NOT NULL,
+	[IsActive] BIT NOT NULL DEFAULT 1,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [PartCategories] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[Name] NVARCHAR(255) NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Services] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[Name] NVARCHAR(255) NOT NULL,
+	[Price] DECIMAL NOT NULL,
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [VehicleInspectionsServices] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[VehicleInspectionId] INTEGER NOT NULL,
+	[ServiceId] INTEGER NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [RepairOrders] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[OrderNumber] VARCHAR(255) NOT NULL,
+	[VehicleInspectionId] INTEGER NOT NULL,
+	[TotalPrice] DECIMAL NOT NULL,
+	[Status] TINYINT NOT NULL,
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Users] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[PersonId] INTEGER NOT NULL,
+	[RoleId] INTEGER NOT NULL,
+	[Email] NVARCHAR(255) NOT NULL,
+	[Password] NVARCHAR(255) NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Roles] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[Name] NVARCHAR(255) NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [PartsPurchases] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[PurchaseNumber] NVARCHAR(255) NOT NULL,
+	[SupplierId] INTEGER NOT NULL,
+	[PurchaseDate] DATETIME NOT NULL,
+	[TotalAmount] DECIMAL NOT NULL,
+	[Status] TINYINT NOT NULL,
+	[PaymentStatus] TINYINT NOT NULL,
+	[Notes] NTEXT(65535),
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [RepairOrdersInvoices] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[RepairOrderId] INTEGER NOT NULL,
+	[InvoiceNumber] NVARCHAR(255) NOT NULL,
+	[TotalAmount] DECIMAL NOT NULL,
+	[Status] TINYINT NOT NULL,
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [RepairOrdersPayments] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[InvoiceId] INTEGER NOT NULL,
+	[Amount] DECIMAL NOT NULL,
+	[PaymentDate] DATETIME NOT NULL,
+	[PaymentMethodId] INTEGER NOT NULL,
+	[Notes] NTEXT(65535),
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [Employees] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[UserId] INTEGER NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [EmployeePayments] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[EmployeeId] INTEGER NOT NULL,
+	[InvoiceId] INTEGER NOT NULL,
+	[Amount] DECIMAL NOT NULL,
+	[PaymentDate] DATETIME NOT NULL,
+	[Notes] NTEXT(65535),
+	[CreatedAt] DATETIME NOT NULL,
+	[UpdatedAt] DATETIME,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [VehicleRepairEmployees] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[RepairId] INTEGER NOT NULL,
+	[EmployeeId] INTEGER NOT NULL,
+	[PaymentType] TINYINT NOT NULL,
+	[Amount] DECIMAL NOT NULL,
+	[CommissionPercentage] DECIMAL,
+	[CommissionType] TINYINT,
+	PRIMARY KEY([id])
+);
+GO
+
+EXEC sys.sp_addextendedproperty
+    @name=N'MS_Description', @value=N'the commission on the labor or on the general repair price?',
+    @level0type=N'SCHEMA',@level0name=N'dbo',
+    @level1type=N'TABLE',@level1name=N'VehicleRepairEmployees',
+    @level2type=N'COLUMN',@level2name=N'CommissionType';
+GO
+
+CREATE TABLE [VehiclesRepair] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[RepairOrderId] INTEGER NOT NULL,
+	[StartDateTime] DATETIME NOT NULL,
+	[EndDateTime] DATETIME,
+	[Status] TINYINT NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [GeneralSettings] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[PaymentPeriodByDays] INTEGER NOT NULL DEFAULT 30,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [People] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[FirstName] NVARCHAR(255) NOT NULL,
+	[LastName] NVARCHAR(255) NOT NULL,
+	[BirthDate] DATE NOT NULL,
+	[Address] NTEXT(65535) NOT NULL,
+	[Phone] VARCHAR(255) NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [RefreshTokens] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[UserId] INTEGER NOT NULL,
+	[TokenHash] NVARCHAR(255) NOT NULL,
+	[CreatedAt] DATETIME NOT NULL,
+	[ExpiresAt] DATETIME NOT NULL,
+	[RevokedAt] DATETIME,
+	[ReplacedByTokenId] INTEGER,
+	[CreatedByIP] NVARCHAR(255) NOT NULL,
+	[RevokedByIP] NVARCHAR(255),
+	[DeviceName] NVARCHAR(255),
+	[RevokedReason] TINYINT,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [PurchasesItems] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[PartId] INTEGER NOT NULL,
+	[PurchaseId] INTEGER NOT NULL,
+	[Quantity] INTEGER NOT NULL,
+	[UnitCost] DECIMAL NOT NULL,
+	[TotalPrice] DECIMAL NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [VehicleInspectionsParts] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[PartId] INTEGER NOT NULL,
+	[VehicleInspectionId] INTEGER NOT NULL,
+	[Status] TINYINT NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [RepairOrderServices] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[ServiceId] INTEGER NOT NULL,
+	[RepairOrderId] INTEGER NOT NULL,
+	[Quantity] INTEGER NOT NULL,
+	[UnitPrice] DECIMAL NOT NULL,
+	[TotalPrice] DECIMAL NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+CREATE TABLE [RepairOrderParts] (
+	[id] INTEGER NOT NULL IDENTITY,
+	[RepairOrderId] INTEGER NOT NULL,
+	[PartId] INTEGER NOT NULL,
+	[Quantity] INTEGER NOT NULL,
+	[UnitPrice] DECIMAL NOT NULL,
+	[TotalPrice] DECIMAL NOT NULL,
+	PRIMARY KEY([id])
+);
+GO
+
+
+ALTER TABLE [Vehicle_models]
+ADD FOREIGN KEY([CompanyId])
+REFERENCES [Vehicle_companies]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [CustomerVehicles]
+ADD FOREIGN KEY([CustomerId])
+REFERENCES [Customers]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [CustomerVehicles]
+ADD FOREIGN KEY([VehicleId])
+REFERENCES [Vehicles]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [AppointmentComplaints]
+ADD FOREIGN KEY([AppointmentId])
+REFERENCES [Appointments]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [AppointmentComplaints]
+ADD FOREIGN KEY([ComplainId])
+REFERENCES [CustomerComplaints]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleDamageImages]
+ADD FOREIGN KEY([VehicleCheckInId])
+REFERENCES [VehicleCheckIns]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleCheckIns]
+ADD FOREIGN KEY([AppointmentId])
+REFERENCES [Appointments]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleInspectionItems]
+ADD FOREIGN KEY([VehicleInspectionId])
+REFERENCES [VehicleInspections]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleInspectionItems]
+ADD FOREIGN KEY([InspectionItemId])
+REFERENCES [InspectionItems]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleInspections]
+ADD FOREIGN KEY([VehicleCheckInId])
+REFERENCES [VehicleCheckIns]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [PartBrands]
+ADD FOREIGN KEY([id])
+REFERENCES [Parts]([BrandId])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [PartCategories]
+ADD FOREIGN KEY([id])
+REFERENCES [Parts]([CategoryId])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleInspectionsServices]
+ADD FOREIGN KEY([VehicleInspectionId])
+REFERENCES [VehicleInspections]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [Services]
+ADD FOREIGN KEY([id])
+REFERENCES [VehicleInspectionsServices]([ServiceId])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RepairOrders]
+ADD FOREIGN KEY([VehicleInspectionId])
+REFERENCES [VehicleInspections]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [Vehicles]
+ADD FOREIGN KEY([CompanyId])
+REFERENCES [Vehicle_companies]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [Vehicles]
+ADD FOREIGN KEY([ModelId])
+REFERENCES [Vehicle_models]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleCheckIns]
+ADD FOREIGN KEY([CustomerId])
+REFERENCES [Customers]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [Roles]
+ADD FOREIGN KEY([id])
+REFERENCES [Users]([RoleId])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleInspections]
+ADD FOREIGN KEY([MechanicId])
+REFERENCES [Users]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [PartsPurchases]
+ADD FOREIGN KEY([SupplierId])
+REFERENCES [Suppliers]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RepairOrdersInvoices]
+ADD FOREIGN KEY([RepairOrderId])
+REFERENCES [RepairOrders]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RepairOrdersPayments]
+ADD FOREIGN KEY([InvoiceId])
+REFERENCES [RepairOrdersInvoices]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [Employees]
+ADD FOREIGN KEY([UserId])
+REFERENCES [Users]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [EmployeePayments]
+ADD FOREIGN KEY([InvoiceId])
+REFERENCES [RepairOrdersInvoices]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [EmployeePayments]
+ADD FOREIGN KEY([EmployeeId])
+REFERENCES [Employees]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehiclesRepair]
+ADD FOREIGN KEY([RepairOrderId])
+REFERENCES [RepairOrders]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleRepairEmployees]
+ADD FOREIGN KEY([RepairId])
+REFERENCES [VehiclesRepair]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleRepairEmployees]
+ADD FOREIGN KEY([EmployeeId])
+REFERENCES [Employees]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [Users]
+ADD FOREIGN KEY([PersonId])
+REFERENCES [People]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RefreshTokens]
+ADD FOREIGN KEY([UserId])
+REFERENCES [Users]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [PurchasesItems]
+ADD FOREIGN KEY([PartId])
+REFERENCES [Parts]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [PurchasesItems]
+ADD FOREIGN KEY([PurchaseId])
+REFERENCES [PartsPurchases]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleInspectionsParts]
+ADD FOREIGN KEY([VehicleInspectionId])
+REFERENCES [VehicleInspections]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [VehicleInspectionsParts]
+ADD FOREIGN KEY([PartId])
+REFERENCES [Parts]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RepairOrderServices]
+ADD FOREIGN KEY([ServiceId])
+REFERENCES [Services]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RepairOrderServices]
+ADD FOREIGN KEY([RepairOrderId])
+REFERENCES [RepairOrders]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RepairOrderParts]
+ADD FOREIGN KEY([RepairOrderId])
+REFERENCES [RepairOrders]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO
+ALTER TABLE [RepairOrderParts]
+ADD FOREIGN KEY([PartId])
+REFERENCES [Parts]([id])
+ON UPDATE NO ACTION ON DELETE NO ACTION;
+GO

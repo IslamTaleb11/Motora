@@ -1,0 +1,46 @@
+/* Landing-page base rules, scoped to .ml so the application pages keep their
+   existing shell, type scale and focus styling. */
+.ml, .ml *, .ml *::before, .ml *::after { box-sizing: border-box; }
+.ml {
+  margin: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  caret-color: var(--color-accent);
+  overflow-x: clip;
+}
+.ml ::selection { background: color-mix(in oklab, var(--color-accent) 22%, transparent); color: var(--color-ink); }
+.ml :focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.ml a { color: inherit; text-decoration-thickness: 1px; text-underline-offset: 0.18em; }
+.ml h1, .ml h2, .ml h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-synthesis: none;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.05;
+  overflow-wrap: break-word;
+  min-width: 0;
+  text-wrap: balance;
+}
+.ml h1 { max-width: 20ch; font-size: var(--text-display); }
+.ml h2 { max-width: 30ch; font-size: var(--text-section); }
+.ml h3 { max-width: 40ch; font-size: var(--text-title); line-height: 1.2; }
+.ml .lead { font-size: var(--text-lead); line-height: 1.45; max-width: 52ch; }
+.ml p { margin: 0; text-wrap: pretty; }
+.ml img { max-width: 100%; height: auto; display: block; }
+.ml [hidden] { display: none !important; }
+.ml button { font: inherit; }
+.ml .container { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); box-sizing: border-box; }
+.ml .num { font-variant-numeric: tabular-nums; }
+.ml .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ml [data-slot] { position: relative; overflow: hidden; background: var(--color-paper-3); }
+.ml [data-slot] > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 1; }
+.ml :is(a, button, summary):active { transform: translateY(1px); }
+.ml :is(a, button, summary):disabled, .ml [aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; transform: none; }
+@media (max-width: 60rem) { .ml { --gutter: 24px; --section-gap-s: 80px; --section-gap: 96px; --section-gap-l: 120px; } }
+@media (max-width: 40rem) { .ml { --gutter: 16px; --section-gap-s: 56px; --section-gap: 72px; --section-gap-l: 96px; --gap-columns: 16px; } }
+@media (prefers-reduced-motion: reduce) { .ml *, .ml *::before, .ml *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; } }

@@ -1,0 +1,44 @@
+name: Build and Deploy Motora Backend
+
+on:
+  push:
+    branches:
+      - V1
+    paths:
+      - 'Backend/**'
+      - '.github/workflows/azure-deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./Backend
+          file: ./Backend/Dockerfile
+          push: true
+          tags: ghcr.io/islamtaleb11/motora-api:${{ github.sha }}
+
+      - name: Deploy image to Azure
+        uses: azure/webapps-deploy@v2
+        with:
+          app-name: motora-api
+          publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+          images: ghcr.io/islamtaleb11/motora-api:${{ github.sha }}

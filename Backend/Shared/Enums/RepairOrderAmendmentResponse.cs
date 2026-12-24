@@ -1,0 +1,37 @@
+namespace Shared.Enums;
+
+public enum RepairOrderAmendmentResponse
+{
+    Success = 0,
+    Failed = 1,
+    AmendmentNotFound = 2,
+    AmendmentAlreadyExists = 3,
+    RepairOrderNotFound = 4,
+    RepairOrderStatusNotEditable = 5,
+    InvalidStatus = 6,
+    StatusUpdateConflict = 7,
+    EmptyItems = 8,
+    DuplicatePart = 9,
+    DuplicateService = 10,
+    PartNotFound = 11,
+    ServiceNotFound = 12,
+    InvalidItem = 13,
+    ServiceNotFoundForAmendment = 14,
+    PartNotFoundForAmendment = 15,
+    EmployeeNotFound = 16,
+    EmployeeInactive = 17,
+    AssignmentAlreadyExists = 18,
+    AssignmentNotFound = 19,
+    AssignmentCompleted = 20,
+    WorkSessionConflict = 21,
+    AdditionalHoursRequestNotFound = 22,
+    ApprovedHoursRequired = 23,
+    ApprovedHoursInvalid = 24,
+    FailedToCreate = 25,
+    RepairOrderNotAccepted = 26,
+    InvalidAdditionalHoursStatus = 27,
+    PartNotInStock = 28,
+    AllocatedStandardLaborHoursExceeded = 29,
+    RequestedAdditionalHoursExceedActualExcessHours = 30,
+    VehicleRepairCompleted = 31
+}

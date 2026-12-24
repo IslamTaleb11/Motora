@@ -1,0 +1,43 @@
+# OS and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vs/
+.vscode/*
+!.vscode/extensions.json
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.swp
+*~
+
+# Environment files - never commit local secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Backend (.NET)
+**/bin/
+**/obj/
+**/*.exe
+*.dll
+*.pdb
+TestResults/
+coverage/
+*.trx
+*.log
+
+# Frontend (Node/Vite)
+node_modules/
+dist/
+dist-ssr/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Local tooling artifacts
+.hallmark/

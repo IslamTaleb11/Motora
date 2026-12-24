@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/PresentationLayer/">
+    <Project Path="PresentationLayer/PresentationLayer/PresentationLayer.csproj" />
+  </Folder>
+  <Folder Name="/Solution Items/" />
+  <Project Path="BusinessLayer/BusinessLayer.csproj" />
+  <Project Path="DataAccessLayer/DataAccessLayer.csproj" />
+  <Project Path="Shared/Shared.csproj" Id="1f1064bc-4244-42ee-ba20-6ddfb51e9051" />
+</Solution>

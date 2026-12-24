@@ -1,0 +1,6 @@
+@PresentationLayer_HostAddress = https://localhost:7095
+
+GET {{PresentationLayer_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

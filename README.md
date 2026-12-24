@@ -1,0 +1,316 @@
+# Motora
+
+Motora is a workshop management platform for automotive repair businesses. It centralizes customer and vehicle records, appointments, vehicle check-ins, inspections, repair orders and amendments, technician work sessions and additional hours, invoicing and customer payments, parts and inventory, suppliers and purchases, employees, compensation, payroll, and reporting.
+
+This repository is a monorepo containing the independently deployed Motora backend and frontend:
+
+- **Backend** — containerized ASP.NET Core 8 Web API deployed to the existing Azure App Service.
+- **Frontend** — Vue 3 single-page application deployed to Vercel.
+
+## Project overview
+
+| Area | Directory | Runtime / platform |
+| --- | --- | --- |
+| REST API | `Backend/` | .NET 8, Docker, Azure App Service (`motora-api`) |
+| Web application | `Frontend/` | Vue 3, Vite, Vercel |
+| CI/CD (backend) | `.github/workflows/azure-deploy.yml` | GitHub Actions, GHCR, Azure Web Apps Deploy |
+| CI/CD (frontend) | Vercel Git integration | Vercel (project root: `Frontend/`) |
+
+## Architecture
+
+```text
+                         ┌─────────────────────────────┐
+                         │        Browser / PWA        │
+                         └──────────────┬──────────────┘
+                                        │ HTTPS
+                                        ▼
+                  ┌──────────────────────────────────────────┐
+                  │ Vercel — Frontend/ (Vue 3 + Vite SPA)    │
+                  │ https://motora.software                  │
+                  │ https://www.motora.software              │
+                  └──────────────────┬───────────────────────┘
+                                     │ REST /api/*  (JWT Bearer)
+                                     ▼
+                  ┌──────────────────────────────────────────┐
+                  │ Azure App Service — motora-api           │
+                  │ Container: ghcr.io/islamtaleb11/         │
+                  │            motora-api:<commit-sha>       │
+                  │                                          │
+                  │ PresentationLayer  (Controllers, API)    │
+                  │ BusinessLayer      (Services, RBAC)      │
+                  │ DataAccessLayer    (EF Core, Repositories)│
+                  │ Shared             (Enums, shared types) │
+                  └───────┬──────────────┬─────────────┬─────┘
+                          │              │             │
+                          ▼              ▼             ▼
+                   SQL Server      Azure Blob      Brevo API /
+                   (EF Core)       Storage         SMTP fallback
+```
+
+The backend follows a layered architecture:
+
+- **PresentationLayer** — thin ASP.NET Core controllers, authentication/authorization configuration, middleware, Swagger.
+- **BusinessLayer** — services, DTOs, authorization policies/permissions, email, blob storage integration.
+- **DataAccessLayer** — EF Core `AppDbContext`, entities, repositories.
+- **Shared** — shared enums and models.
+- **Tests** — xUnit authorization and API integration tests.
+
+## Technology stack
+
+### Backend
+
+- ASP.NET Core 8 Web API (`net8.0`)
+- Entity Framework Core 8 with SQL Server
+- JWT Bearer authentication with role/permission claims
+- Permission-based authorization policies (RBAC)
+- Swagger / OpenAPI (`Swashbuckle.AspNetCore`)
+- BCrypt password hashing
+- Brevo HTTP API for email with MailKit/SMTP fallback
+- Azure Blob Storage for vehicle damage images (`Azure.Storage.Blobs`)
+- xUnit integration/authorization tests
+
+### Frontend
+
+- Vue 3 (`<script setup>` SFCs)
+- Vite 8
+- Vue Router 4
+- Pinia
+- Axios
+- Tailwind CSS 4
+- npm (`package-lock.json` committed)
+
+## Repository structure
+
+```text
+Motora/
+├── Backend/
+│   ├── Motora.slnx
+│   ├── BusinessLayer/
+│   ├── DataAccessLayer/
+│   ├── PresentationLayer/
+│   │   └── PresentationLayer/
+│   │       ├── Controllers/
+│   │       ├── Middleware/
+│   │       ├── Program.cs
+│   │       ├── appsettings.json
+│   │       └── appsettings.Development.json
+│   ├── Shared/
+│   ├── Tests/
+│   │   └── Motora.Authorization.Tests/
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   ├── motora.sql
+│   └── BusinessLayer/Motora-Schema.sql
+├── Frontend/
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.js
+│   ├── vercel.json
+│   └── .env.example
+├── .github/
+│   └── workflows/
+│       └── azure-deploy.yml
+├── README.md
+├── LICENSE
+└── .gitignore
+```
+
+## Local development
+
+### Prerequisites
+
+- .NET SDK capable of building `net8.0` projects (the Docker image uses `mcr.microsoft.com/dotnet/sdk:8.0`)
+- SQL Server instance for the backend database
+- Node.js and npm for the frontend
+- Docker (optional, for container builds)
+
+### Backend setup
+
+1. Configure backend settings locally using environment variables or ASP.NET Core user secrets. Do not commit secrets to `appsettings*.json`.
+
+   Minimum required for local development:
+
+   ```powershell
+   $env:ConnectionStrings__DefaultConnection = "Server=<server>;Database=<database>;User Id=<user>;Password=<password>;TrustServerCertificate=True;"
+   $env:JwtOptions__SecurityKey = "<strong-random-signing-key>"
+   $env:FrontendUrl = "http://localhost:5173"
+   ```
+
+   `appsettings.Development.json` sets `FrontendUrl` to `http://localhost:5173`.
+
+2. Prepare the database using the SQL scripts in `Backend/` (`motora.sql` / `BusinessLayer/Motora-Schema.sql`) according to your environment.
+
+3. Build and run the API:
+
+   ```powershell
+   dotnet build Backend/Motora.slnx
+   dotnet run --project Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
+   ```
+
+   The HTTP launch profile listens on `http://localhost:5267` and exposes Swagger in Development.
+
+4. Run the authorization test suite:
+
+   ```powershell
+   dotnet test Backend/Tests/Motora.Authorization.Tests/Motora.Authorization.Tests.csproj
+   ```
+
+### Frontend setup
+
+1. Install dependencies:
+
+   ```bash
+   cd Frontend
+   npm ci
+   ```
+
+2. Create `Frontend/.env` from `Frontend/.env.example`:
+
+   ```env
+   VITE_API_URL=https://<your-backend-host>
+   ```
+
+   In development, Vite proxies `/api` to `VITE_API_URL` (see `Frontend/vite.config.js`). In production builds, Axios requests `${VITE_API_URL}/api` directly.
+
+3. Start the dev server:
+
+   ```bash
+   npm run dev
+   ```
+
+   The app runs at `http://localhost:5173`.
+
+4. Create a production build:
+
+   ```bash
+   npm run build
+   ```
+
+   Output is written to `Frontend/dist`.
+
+## Environment variables
+
+Use placeholders below when configuring environments. Real credentials belong only in local untracked `.env` files or the hosting platform's configuration/secrets.
+
+### Backend (Azure App Service application settings)
+
+ASP.NET Core maps double-underscore environment variables to configuration sections (`Section__Key`).
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `ConnectionStrings__DefaultConnection` | Yes | SQL Server connection string used by EF Core. |
+| `JwtOptions__SecurityKey` | Yes | Symmetric signing key for access tokens. |
+| `JwtOptions__Issuer` | No | JWT issuer (default `Motora`; set in `appsettings.json`). |
+| `JwtOptions__Audience` | No | JWT audience (default `Motora`; set in `appsettings.json`). |
+| `JwtOptions__ExpiresInMinutes` | No | Access-token lifetime in minutes (default `15`). |
+| `JwtOptions__RefreshTokenExpiresInMinutes` | No | Refresh-token lifetime in minutes (default `10080`). |
+| `FrontendUrl` | Yes | Frontend origin used for CORS and email links, e.g. `https://motora.software`. |
+| `BREVO_API_KEY` or `BrevoSettings__ApiKey` | Email | Brevo API key for transactional email. |
+| `BrevoSettings__SenderEmail` | Email | Brevo sender email address. |
+| `BrevoSettings__SenderName` | Email | Brevo sender display name. |
+| `BrevoSettings__ApiUrl` | No | Brevo send endpoint (default `https://api.brevo.com/v3/smtp/email`). |
+| `SmtpSettings__Host` | Fallback | SMTP host when Brevo API is not configured. |
+| `SmtpSettings__Port` | Fallback | SMTP port (default `587`). |
+| `SmtpSettings__Username` | Fallback | SMTP username. |
+| `SmtpSettings__Password` | Fallback | SMTP password. |
+| `SmtpSettings__FromEmail` | Fallback | SMTP sender email. |
+| `SmtpSettings__FromName` | Fallback | SMTP sender name. |
+| `Storage__Azure__ConnectionString` | Optional | Azure Blob Storage connection string for damage photos. |
+| `Storage__Azure__ContainerName` | Optional | Private blob container name (default in `appsettings.json`: `vehicle-damage`). |
+| `Storage__Azure__SasExpiryMinutes` | Optional | Lifetime of read SAS URLs in minutes (default `120`). |
+| `ASPNETCORE_ENVIRONMENT` | Container | Runtime environment (`Production` set by Docker image). |
+| `PORT` | Container | Runtime listening port consumed by the Docker entrypoint (defaults to `8080`). |
+
+CORS allows `FrontendUrl`, `https://motora.software`, and `https://www.motora.software`.
+
+### Frontend (Vercel environment variables)
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `VITE_API_URL` | Yes (production) | Public backend origin without `/api`, e.g. `https://<your-backend-host>`. Injected at build time. Contains no secrets. |
+
+Do not put server-side credentials in frontend environment variables; `VITE_*` values are exposed to browsers.
+
+## Docker
+
+The backend Dockerfile lives in `Backend/Dockerfile` and expects the build context to be `Backend/`:
+
+```bash
+docker build -f Backend/Dockerfile -t motora-api Backend
+docker run --rm -p 8080:8080 --env-file .env motora-api
+```
+
+The container:
+
+- Uses `mcr.microsoft.com/dotnet/sdk:8.0` for build and `mcr.microsoft.com/dotnet/aspnet:8.0` for runtime.
+- Publishes `PresentationLayer/PresentationLayer/PresentationLayer.csproj`.
+- Sets `ASPNETCORE_ENVIRONMENT=Production`.
+- Exposes port `8080`.
+- Starts with `dotnet PresentationLayer.dll --urls http://0.0.0.0:${PORT:-8080}`.
+
+## Deployment architecture
+
+### Backend — Azure App Service via GitHub Actions
+
+`.github/workflows/azure-deploy.yml` runs only when files under `Backend/**` or the workflow file itself change on the `V1` branch (also manually dispatchable). It:
+
+1. Builds the Docker image with build context `Backend/` and Dockerfile `Backend/Dockerfile`.
+2. Pushes `ghcr.io/islamtaleb11/motora-api:${{ github.sha }}` to GitHub Container Registry using `GITHUB_TOKEN`.
+3. Deploys that image to the existing Azure App Service `motora-api` using `AZURE_WEBAPP_PUBLISH_PROFILE`.
+
+No Azure resources are created or modified by the workflow.
+
+### Frontend — Vercel
+
+Vercel deploys `Frontend/` independently from Azure:
+
+- Vercel project **Root Directory**: `Frontend/`
+- Framework preset: Vite (detected from `package.json`)
+- Build command: `npm run build`
+- Output directory: `dist`
+- `Frontend/vercel.json` preserves SPA rewrites and ignores builds when no files changed under the project root.
+- Environment variable `VITE_API_URL` must point to the existing Azure backend origin.
+- Existing custom domains (`motora.software`, `www.motora.software`) remain configured in the Vercel project.
+
+Pushing documentation-only changes does not trigger the Azure workflow and is skipped by the Vercel `ignoreCommand`.
+
+## GitHub configuration
+
+### Required GitHub Secrets
+
+| Secret | Used by |
+| --- | --- |
+| `AZURE_WEBAPP_PUBLISH_PROFILE` | Azure App Service deployment (`motora-api`) |
+
+`GITHUB_TOKEN` is provided automatically by GitHub Actions and is used with `packages: write` to push to GHCR.
+
+### Required Vercel configuration
+
+- Root Directory: `Frontend/`
+- Environment variable: `VITE_API_URL=https://<your-backend-host>`
+- Custom domains: `motora.software` and `www.motora.software`
+
+## Security notes
+
+- `.env` and `.env.*` are ignored by Git; only `.env.example` templates are tracked.
+- Never commit database passwords, JWT signing keys, Brevo keys, SMTP passwords, Azure credentials, storage connection strings, or publish profiles.
+- Production secrets stay in Azure App Service application settings and GitHub Secrets.
+- The frontend only receives public build-time configuration (`VITE_API_URL`).
+
+## Contribution guidelines
+
+1. Do not commit secrets or local environment files.
+2. Keep backend changes scoped to `Backend/` and frontend changes scoped to `Frontend/`.
+3. Preserve the layered backend architecture and keep controllers thin.
+4. Follow the existing naming, DTO, service, and repository patterns.
+5. Run validation before committing:
+   - `dotnet build Backend/Motora.slnx`
+   - `dotnet test Backend/Tests/Motora.Authorization.Tests/Motora.Authorization.Tests.csproj`
+   - `cd Frontend && npm run build`
+6. Update documentation when configuration, deployment, or environment variables change.
+
+## License
+
+This project is licensed under the MIT License. See [LICENSE](LICENSE).
