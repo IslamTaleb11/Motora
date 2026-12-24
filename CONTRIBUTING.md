@@ -58,7 +58,7 @@ export JwtOptions__SecurityKey="<strong-random-signing-key>"
 export FrontendUrl="http://localhost:5173"
 ```
 
-Prepare the database using the SQL scripts in `Backend/` (`Backend/motora.sql` and/or `Backend/BusinessLayer/Motora-Schema.sql`) according to your environment.
+Prepare the database by following [`Database/README.md`](Database/README.md) and running `Database/Scripts/01_CreateDatabase.sql`, `02_Tables.sql`, and `03_ConstraintsAndIndexes.sql` in order.
 
 Then build and run the API from the repository root:
 
@@ -116,6 +116,13 @@ The build context must be `Backend/`.
 
 ```text
 Motora/
+├── Database/
+│   ├── README.md
+│   ├── Changelog.md
+│   └── Scripts/
+│       ├── 01_CreateDatabase.sql
+│       ├── 02_Tables.sql
+│       └── 03_ConstraintsAndIndexes.sql
 ├── Backend/
 │   ├── Motora.slnx
 │   ├── BusinessLayer/          # Services, DTOs, RBAC, email, storage, exceptions
@@ -251,7 +258,7 @@ Guidelines:
 - Keep permission definitions synchronized. Backend permissions live in `Backend/BusinessLayer/Authorization/Permissions.cs` and `RolePermissions.cs`; the frontend mirror lives in `Frontend/src/permissions.js`. Cite and check both sides when changing RBAC behavior.
 - Do not rename existing routes, controllers, namespaces, entity/table names, or database objects in unrelated changes.
 - Avoid breaking changes to existing API contracts. If a contract must change, document it in the Pull Request and update the frontend client in the same change where applicable.
-- Do not add database schema changes without updating the relevant SQL schema scripts where appropriate, and call out required migrations or manual database changes in your Pull Request.
+- Do not add database schema changes without updating the canonical scripts in `Database/Scripts/` and recording the change in `Database/Changelog.md`, and call out any required local database changes in your Pull Request. Motora is Database-First; do not introduce EF Core migrations.
 - Keep `Backend/Dockerfile` and `.dockerignore` paths consistent with the solution structure if you touch container configuration. The Docker build context is `Backend/`.
 
 ## Frontend-specific contribution guidelines

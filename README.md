@@ -19,6 +19,7 @@ https://github.com/user-attachments/assets/3e70f9e4-a5e7-4efb-858e-084fd36973d8
 | --- | --- | --- |
 | REST API | `Backend/` | .NET 8, Docker, Azure App Service (`motora-api`) |
 | Web application | `Frontend/` | Vue 3, Vite, Vercel |
+| Database schema | `Database/` | SQL Server scripts (Database-First) |
 | CI/CD (backend) | `.github/workflows/azure-deploy.yml` | GitHub Actions, GHCR, Azure Web Apps Deploy |
 | CI/CD (frontend) | Vercel Git integration | Vercel (project root: `Frontend/`) |
 
@@ -83,10 +84,30 @@ The backend follows a layered architecture:
 - Tailwind CSS 4
 - npm (`package-lock.json` committed)
 
+## Database
+
+Motora follows a **Database-First** approach. The SQL Server scripts in [`Database/Scripts/`](Database/Scripts) are the source of truth for the schema; EF Core migrations are not used. They create the `Motora` database with 59 tables, indexes, foreign keys, default constraints, and check constraints.
+
+See [`Database/README.md`](Database/README.md) for:
+
+- SQL Server requirements and required tools.
+- Step-by-step local database setup in SSMS, script execution order, and an optional `sqlcmd` workflow.
+- Backend connection-string configuration.
+- How initial/reference data is handled and how to submit future database changes.
+
+Schema changes are tracked in [`Database/Changelog.md`](Database/Changelog.md). The database folder contains no production data, credentials, or backup files.
+
 ## Repository structure
 
 ```text
 Motora/
+├── Database/
+│   ├── README.md
+│   ├── Changelog.md
+│   └── Scripts/
+│       ├── 01_CreateDatabase.sql
+│       ├── 02_Tables.sql
+│       └── 03_ConstraintsAndIndexes.sql
 ├── Backend/
 │   ├── Motora.slnx
 │   ├── BusinessLayer/
@@ -124,7 +145,7 @@ Motora/
 ### Prerequisites
 
 - .NET SDK capable of building `net8.0` projects (the Docker image uses `mcr.microsoft.com/dotnet/sdk:8.0`)
-- SQL Server instance for the backend database
+- SQL Server 2019 or later for the backend database (SQL Server 2022+ recommended; see [`Database/README.md`](Database/README.md))
 - Node.js and npm for the frontend
 - Docker (optional, for container builds)
 
@@ -142,7 +163,7 @@ Motora/
 
    `appsettings.Development.json` sets `FrontendUrl` to `http://localhost:5173`.
 
-2. Prepare the database using the SQL scripts in `Backend/` (`motora.sql` / `BusinessLayer/Motora-Schema.sql`) according to your environment.
+2. Prepare the database by following [`Database/README.md`](Database/README.md) and executing `Database/Scripts/01_CreateDatabase.sql`, `02_Tables.sql`, and `03_ConstraintsAndIndexes.sql` in order.
 
 3. Build and run the API:
 
