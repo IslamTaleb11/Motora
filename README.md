@@ -53,7 +53,6 @@ The backend follows a layered architecture:
 - **BusinessLayer** — services, DTOs, authorization policies/permissions, email, blob storage integration.
 - **DataAccessLayer** — EF Core `AppDbContext`, entities, repositories.
 - **Shared** — shared enums and models.
-- **Tests** — xUnit authorization and API integration tests.
 
 ## Technology stack
 
@@ -67,7 +66,6 @@ The backend follows a layered architecture:
 - BCrypt password hashing
 - Brevo HTTP API for email with MailKit/SMTP fallback
 - Azure Blob Storage for vehicle damage images (`Azure.Storage.Blobs`)
-- xUnit integration/authorization tests
 
 ### Frontend
 
@@ -95,8 +93,6 @@ Motora/
 │   │       ├── appsettings.json
 │   │       └── appsettings.Development.json
 │   ├── Shared/
-│   ├── Tests/
-│   │   └── Motora.Authorization.Tests/
 │   ├── Dockerfile
 │   ├── .dockerignore
 │   ├── motora.sql
@@ -150,12 +146,6 @@ Motora/
    ```
 
    The HTTP launch profile listens on `http://localhost:5267` and exposes Swagger in Development.
-
-4. Run the authorization test suite:
-
-   ```powershell
-   dotnet test Backend/Tests/Motora.Authorization.Tests/Motora.Authorization.Tests.csproj
-   ```
 
 ### Frontend setup
 
@@ -307,7 +297,6 @@ Pushing documentation-only changes does not trigger the Azure workflow and is sk
 4. Follow the existing naming, DTO, service, and repository patterns.
 5. Run validation before committing:
    - `dotnet build Backend/Motora.slnx`
-   - `dotnet test Backend/Tests/Motora.Authorization.Tests/Motora.Authorization.Tests.csproj`
    - `cd Frontend && npm run build`
 6. Update documentation when configuration, deployment, or environment variables change.
 
