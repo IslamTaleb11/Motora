@@ -9,9 +9,9 @@ This repository is a monorepo containing the independently deployed Motora backe
 
 ## Demo
 
-[![Watch the Motora demo on YouTube](https://img.youtube.com/vi/C6Z8dITCxd8/maxresdefault.jpg)](https://www.youtube.com/watch?v=C6Z8dITCxd8)
+Watch a short walkthrough of the Motora application:
 
-Click the preview above to watch a short walkthrough of the Motora application on YouTube.
+https://github.com/user-attachments/assets/3e70f9e4-a5e7-4efb-858e-084fd36973d8
 
 ## Project overview
 
