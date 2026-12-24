@@ -7,6 +7,12 @@ This repository is a monorepo containing the independently deployed Motora backe
 - **Backend** — containerized ASP.NET Core 8 Web API deployed to the existing Azure App Service.
 - **Frontend** — Vue 3 single-page application deployed to Vercel.
 
+## Demo
+
+[![Watch the Motora demo on YouTube](https://img.youtube.com/vi/C6Z8dITCxd8/maxresdefault.jpg)](https://www.youtube.com/watch?v=C6Z8dITCxd8)
+
+Click the preview above to watch a short walkthrough of the Motora application on YouTube.
+
 ## Project overview
 
 | Area | Directory | Runtime / platform |
