@@ -203,7 +203,15 @@ Read the values in the **Results** pane: `TablesCount` should be `59` and `Roles
 
 ### 3. Configure the backend
 
-Open a PowerShell terminal at the repository root. Environment variables are per terminal session, so set them in the **same terminal** where you run `dotnet run`:
+The backend reads settings from ASP.NET Core configuration. Environment variables override values in `appsettings.json` and `appsettings.Development.json`, so the same setting names work locally and on a deployed server, but they are configured in different places:
+
+| Where the backend runs | Where to set the values |
+| --- | --- |
+| Local development on your machine | Environment variables in the **same PowerShell terminal** where you run `dotnet run` (commands below) |
+| Deployed Azure App Service | The App Service's own environment variables / application settings (`Settings > Environment variables` in the Azure portal) |
+| Docker container | `--env-file` or `-e` options on `docker run` (see [Docker](#docker)) |
+
+The commands in this step configure your **local** backend. Open a PowerShell terminal at the repository root and set the variables there. PowerShell `$env:` values exist only for that terminal session, so they are not saved to the repository and must be set again if you open a new terminal.
 
 ```powershell
 $env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Database=Motora;Trusted_Connection=True;TrustServerCertificate=True;"
@@ -222,6 +230,8 @@ $env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Databas
 ```
 
 `JwtOptions__SecurityKey` signs access tokens. The command above generates a new random key each session; you can also reuse a strong key stored in your local password manager. Never commit real keys or credentials to `appsettings*.json` or any tracked file.
+
+If you do not want to retype local values in every new terminal, you can optionally save the same names as Windows user environment variables (search **Edit the system environment variables** in the Start menu, then reopen PowerShell). This stores them in your Windows user profile, so do it only on your own machine. Keeping the per-session `$env:` commands above is the recommended local approach.
 
 Registration verification emails are sent through **Brevo** only. Configure these values before registering the first account:
 
@@ -247,6 +257,8 @@ $env:Storage__Azure__SasExpiryMinutes = "120"
 ```
 
 Use an account-key based connection string so time-limited read SAS URLs can be generated. The private container is created on first use if it does not exist. See the [backend environment variables](#backend-environment-variables) table for defaults.
+
+**For the deployed server:** Local PowerShell variables do **not** configure Azure. In the existing Azure App Service, add the same variable names and values under **Settings > Environment variables** (application settings) and save/restart the app. The deployed server runs with `ASPNETCORE_ENVIRONMENT=Production`, so it uses the server environment variables and the tracked `appsettings.json` defaults, not `appsettings.Development.json`. Keep production secrets only in Azure App Service settings, never in this repository.
 
 ### 4. Build and start the backend
 
@@ -341,7 +353,7 @@ These tables list the settings used by the backend and frontend. Real credential
 
 #### Backend environment variables
 
-ASP.NET Core maps double-underscore environment variables to configuration sections (`Section__Key`). Values from environment variables override `appsettings.json` and `appsettings.Development.json`.
+ASP.NET Core maps double-underscore environment variables to configuration sections (`Section__Key`). Values from environment variables override `appsettings.json` and `appsettings.Development.json`. Set them in the same terminal as `dotnet run` for local development, in **Azure App Service > Settings > Environment variables** for the deployed server, or with `--env-file` / `-e` for Docker.
 
 | Variable | Required | Purpose |
 | --- | --- | --- |

@@ -40,7 +40,7 @@ Prerequisites:
 - A SQL Server 2019 or later instance for the database and SSMS or `sqlcmd`.
 - Docker (optional, only needed if you work on the container build).
 
-Configure the required backend settings as environment variables. Do not put real credentials in tracked files such as `appsettings.json` or `appsettings.Development.json`.
+For local development, configure the required backend settings as environment variables in your shell (or as local user environment variables). Do not put real credentials in tracked files such as `appsettings.json` or `appsettings.Development.json`. Production values belong in the hosting platform's environment variables, not in this repository.
 
 In PowerShell:
 
