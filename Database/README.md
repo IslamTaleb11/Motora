@@ -6,6 +6,7 @@ Database changes use a **Baseline + Incremental SQL Updates** workflow:
 
 - **`Scripts/Baseline/`** contains the original exported Motora database schema. It represents the initial database state and is immutable once published.
 - **`Scripts/Updates/`** is reserved for numbered incremental update scripts, one per future schema change, applied in ascending version order. No incremental update scripts are published yet.
+- **`Scripts/Seed/`** contains optional, idempotent reference-data seed scripts. They do not change the schema and are not version-tracked updates.
 
 No production data, personal information, credentials, connection strings, or `.bak` backups are stored in this folder.
 
@@ -20,11 +21,15 @@ Database/
     │   ├── 01_CreateDatabase.sql
     │   ├── 02_Tables.sql
     │   └── 03_ConstraintsAndIndexes.sql
+    ├── Seed/
+    │   └── SeedReferenceData.sql
     └── Updates/
         └── .gitkeep
 ```
 
 `Updates/` currently contains no SQL update scripts; `.gitkeep` only keeps the folder in Git. Do not create placeholder updates. Future schema changes are added as `V001_<Description>.sql`, `V002_<Description>.sql`, and so on.
+
+`Seed/SeedReferenceData.sql` is optional. It inserts canonical, non-sensitive reference rows (roles, vehicle lookups, and default payment methods) that the application expects, but it does not create users or admin accounts. It never modifies the baseline schema.
 
 ## Baseline vs. incremental updates
 
@@ -73,7 +78,7 @@ Do not add illustrative or placeholder changes to the real database. Add an upda
 | Stored procedures | 0 | Not present in the source export |
 | Functions | 0 | Not present in the source export |
 | Triggers | 0 | Not present in the source export |
-| Seed/reference data | 0 rows | No seed script exists |
+| Seed/reference data in baseline | 0 rows | Baseline scripts contain no `INSERT` statements; the optional `Scripts/Seed/SeedReferenceData.sql` seeds canonical reference rows separately |
 
 The export leaves some constraints unnamed (11 primary keys, 2 unique constraints, and 4 default constraints). They are preserved as unnamed in the baseline scripts, so SQL Server generates their names automatically when the scripts are executed.
 
@@ -109,6 +114,12 @@ Updates
    ↓
 Every file in Scripts/Updates/ in ascending version order
    ↓
+Optional reference data seed
+   ↓
+Scripts/Seed/SeedReferenceData.sql (recommended)
+   ↓
+Create the first admin account (see Initial and reference data)
+   ↓
 Ready to run Motora
 ```
 
@@ -124,15 +135,17 @@ The repository currently has no incremental update scripts. When update scripts 
    2. `Scripts/Baseline/02_Tables.sql` — creates all 59 baseline tables, including identity columns, inline primary keys, and inline unique constraints.
    3. `Scripts/Baseline/03_ConstraintsAndIndexes.sql` — creates the non-constraint indexes, default constraints, foreign keys, and check constraints.
 5. Execute every incremental script in `Scripts/Updates/` in ascending version order. No update scripts currently exist; when they are added, run each one in numeric order.
-6. Verify the schema:
+6. Optional but recommended: execute `Scripts/Seed/SeedReferenceData.sql` to insert the canonical roles, vehicle lookups, and default payment methods. If you skip it, you must populate the required tables manually as described in [Initial and reference data](#initial-and-reference-data).
+7. Create the first verified admin account as described in [Initial and reference data](#initial-and-reference-data). The baseline and seed script do not create any user accounts.
+8. Verify the schema:
    - In Object Explorer, `Motora` should show the 59 baseline tables.
    - If any update scripts exist, verify the objects added or changed by each update.
-7. Configure your own local backend connection string as described in [Backend connection string](#backend-connection-string).
-8. Build and run the backend as described in [Run the backend](#run-the-backend).
+9. Configure your own local backend connection string as described in [Backend connection string](#backend-connection-string).
+10. Build and run the backend as described in [Run the backend](#run-the-backend).
 
-The baseline scripts create and target the database name `Motora`. If you choose a different local database name, update `[Motora]` consistently in every baseline and update script before running them.
+The baseline scripts create and target the database name `Motora`. If you choose a different local database name, update `[Motora]` consistently in every baseline, seed, and update script before running them.
 
-The baseline scripts and update scripts are not general-purpose idempotent installers. Always run them in the documented order against the intended database.
+The baseline and update scripts are not general-purpose idempotent installers. Always run them in the documented order against the intended database. The optional seed script is idempotent and only inserts missing reference rows; it is safe to rerun, but it does not manage schema changes.
 
 ### Optional: execute from a terminal with `sqlcmd`
 
@@ -144,7 +157,13 @@ sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\02_Tables.s
 sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\03_ConstraintsAndIndexes.sql
 ```
 
-Then run any update scripts in `Database\Scripts\Updates\` in ascending version order. Adjust `-S ".\SQLEXPRESS"` to match your local instance. The `-E` flag uses Windows authentication; use `-U` and `-P` for SQL Server authentication.
+Then run any update scripts in `Database\Scripts\Updates\` in ascending version order, and optionally seed the reference data:
+
+```powershell
+sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Seed\SeedReferenceData.sql
+```
+
+Adjust `-S ".\SQLEXPRESS"` to match your local instance. The `-E` flag uses Windows authentication; use `-U` and `-P` for SQL Server authentication. After the scripts complete, create the first admin account using the steps in [Initial and reference data](#initial-and-reference-data).
 
 ## Updating an existing developer database
 
@@ -255,13 +274,66 @@ The HTTP launch profile listens on `http://localhost:5267` and exposes Swagger i
 
 ## Initial and reference data
 
-The baseline export contains schema definitions only; it includes no `INSERT` statements. Therefore:
+The baseline export contains schema definitions only; it includes no `INSERT` statements. Running the baseline creates all 59 tables and constraints, but **no application rows**, and the optional seed script does not create users or admin accounts. A fresh installation must prepare the data below before the related features work.
 
-- Running the baseline creates the database schema, but no application rows.
-- Categories such as roles, payment methods, vehicle types, fuel types, or other reference records are not seeded by the scripts.
-- A fresh database needs at least the `Roles` rows (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`) and an initial admin user before registration, login, and full workflows work.
-- Do not copy production data or personal information into this repository.
-- If the project later adopts canonical, non-sensitive seed/reference data, add it through a new numbered update script or a separately reviewed seed script, and document it in [Changelog.md](Changelog.md).
+### Seeded by the optional seed script
+
+Run `Scripts/Seed/SeedReferenceData.sql` after the baseline (and any pending updates). It is transactional and idempotent: it inserts only missing rows and never updates or deletes existing rows.
+
+| Table | Rows seeded | Notes |
+| --- | ---: | --- |
+| `Roles` | 6 | Exact IDs required by `RoleEnum`: `1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`. |
+| `VehicleTypes` | 5 | `Car`, `Motorcycle`, `Van`, `Truck`, `Bus`. |
+| `FuelTypes` | 5 | `Petrol`, `Diesel`, `LPG`, `Hybrid`, `Electric`. |
+| `PaymentMethods` | 6 | `Cash`, `Bank Transfer`, `Credit Card`, `Debit Card`, `Mobile Payment`, `Cheque`. |
+| `VehicleCompanies` | 123 | Canonical vehicle makes. |
+| `VehicleModels` | 180 | Models mapped to their make and vehicle type. |
+
+If you do not run the seed script, populate at least the six `Roles` rows and the vehicle lookup tables (`VehicleTypes`, `VehicleCompanies`, `VehicleModels`, `FuelTypes`) manually before using registration, login, or vehicle features. `VehicleModels` requires valid `CompanyId` and `VehicleTypeId` values.
+
+### Required manually: first admin account
+
+Neither the baseline nor the seed script creates a login. Registration creates an employee with `RoleId = 1 (Pending)`, and login requires an `Employees` row with a valid role plus a verified email (`Users.EmailVerifiedAt`). No API can bootstrap the first admin, so initialize it locally:
+
+1. With `Roles` populated, register the first user through the app or registration endpoint. This creates rows in `People`, `Users`, and `Employees`.
+2. If email delivery is configured, verify the email through the app. Otherwise, mark the email verified and promote the employee to Admin in SQL:
+
+```sql
+USE [Motora];
+
+UPDATE u
+SET EmailVerifiedAt = SYSUTCDATETIME()
+FROM dbo.Users AS u
+WHERE u.Email = N'admin@example.com';
+
+UPDATE e
+SET RoleId = 2
+FROM dbo.Employees AS e
+INNER JOIN dbo.Users AS u ON u.Id = e.UserId
+WHERE u.Email = N'admin@example.com';
+```
+
+Replace `admin@example.com` with the email you registered. Use this only for local setup and never commit real credentials or personal data. After signing in, the admin can manage other employees and roles.
+
+### Feature reference data (admin can add after login)
+
+These tables are not needed to boot or sign in, and their original data is test/placeholder data rather than canonical reference data. The admin can create records through the app's management screens/CRUD APIs after logging in; dependent features show empty states or disable saving until records exist.
+
+| Table | Needed for |
+| --- | --- |
+| `PartBrands`, `PartCategories` | Creating and managing parts |
+| `InspectionItems` | Vehicle inspections |
+| `Services` | Repair orders and service selection |
+| `Suppliers` | Parts purchases and supplier parts |
+
+`PaymentMethods` is included in the optional seed script; if you skip that script, create payment methods through the app before using payments or payroll payments.
+
+### Optional and fully transaction-generated tables
+
+- `GeneralSettings` is optional: when empty, the backend falls back to `Africa/Algiers`, `dd/MM/yyyy`, `24h`, `USD`, and `km`; saving settings through the app creates the row.
+- The remaining 44 tables are transactional/user-generated (customers, vehicles, appointments, check-ins, inspections, repair orders, parts/stock, payroll, payments, tokens, etc.) and need no seed rows.
+
+Do not copy production data or personal information into this repository. If canonical, non-sensitive seed/reference data changes later, update the seed script or add a reviewed script under `Scripts/Seed/` and document it in [Changelog.md](Changelog.md); schema changes still require a numbered update script under `Scripts/Updates/`.
 
 ## Contributor workflow
 
@@ -326,5 +398,6 @@ Replace the example version `1` and description with the actual next version, an
 ## Security and repository rules
 
 - Never include production data, personal information, credentials, connection strings, environment files, or `.bak` backups in scripts, changelog entries, or commits.
+- Keep seed/reference data scripts under `Database/Scripts/Seed/`, idempotent and transactional, with no users, credentials, or production data. Document seed scripts in `Changelog.md`; do not use them for schema changes.
 - Preserve existing naming conventions, data types, constraints, and relationships unless an approved change requires modifying them.
 - Pull Requests must target the `V1` branch and be reviewed and approved before merging.

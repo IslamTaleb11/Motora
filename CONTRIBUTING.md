@@ -58,7 +58,7 @@ export JwtOptions__SecurityKey="<strong-random-signing-key>"
 export FrontendUrl="http://localhost:5173"
 ```
 
-Prepare the database by following [`Database/README.md`](Database/README.md): run all baseline scripts in `Database/Scripts/Baseline/` in order, then every incremental update in `Database/Scripts/Updates/` in ascending version order.
+Prepare the database by following [`Database/README.md`](Database/README.md): run all baseline scripts in `Database/Scripts/Baseline/` in order, then every incremental update in `Database/Scripts/Updates/` in ascending version order. Optionally run `Database/Scripts/Seed/SeedReferenceData.sql` for canonical roles and lookup data, then create the first verified admin account as described in [`Database/README.md`](Database/README.md#initial-and-reference-data).
 
 Then build and run the API from the repository root:
 
@@ -124,6 +124,8 @@ Motora/
 │       │   ├── 01_CreateDatabase.sql
 │       │   ├── 02_Tables.sql
 │       │   └── 03_ConstraintsAndIndexes.sql
+│       ├── Seed/
+│       │   └── SeedReferenceData.sql
 │       └── Updates/
 │           └── .gitkeep
 ├── Backend/
@@ -272,6 +274,7 @@ Motora is Database-First and uses an immutable **Baseline + Incremental SQL Upda
 - Add a matching entry to `Database/Changelog.md` in the same Pull Request, and include any necessary backend changes.
 - Test the new update against a database created from the baseline and all previous updates, and verify the complete fresh-install chain.
 - Never modify or delete published updates or historical changelog entries; correct published changes with a new numbered update.
+- Keep optional reference-data seed scripts under `Database/Scripts/Seed/`; they must be idempotent, transactional, contain only non-sensitive reference data (never users, credentials, or production data), and be documented in `Database/Changelog.md`.
 - Call out any required local database changes in your Pull Request, and never commit production data, credentials, or `.bak` backups.
 - See [`Database/README.md`](Database/README.md) for the full installation, existing-developer update, version-tracking, transaction/failure, and contributor workflows.
 

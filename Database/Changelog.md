@@ -16,6 +16,7 @@ This file records changes to the Motora SQL Server database schema and the scrip
 - **Applying updates:** Fresh installations run all baseline scripts in order, then every published update in ascending version order. Existing installations query `dbo.DatabaseVersion` (once version tracking is initialized) and run only the missing higher-version update scripts. They must not recreate the database, rerun the baseline, or rerun already-applied updates. See [`README.md`](README.md) for the complete installation and update workflow.
 - **Version tracking:** Developers initially run scripts manually in SSMS or with `sqlcmd`. Once version tracking is in use, each update script inserts its own row into `dbo.DatabaseVersion` in the same transaction as its schema change. SQL Server does not automatically track executed SQL files, and no migration framework or EF Core migrations are used. Automatic update execution may be added later. Do not insert version rows or invent history for updates that do not exist.
 - **No invented history:** Do not insert version rows for scripts that were never published or applied. Do not add placeholder or illustrative schema changes to the repository.
+- **Optional seed scripts:** `Database/Scripts/Seed/` contains non-schema, idempotent reference-data scripts. They are not versioned updates and do not change the schema; document them in the schema history as seed/reference data entries. Never include users, credentials, personal data, production data, or schema changes in seed scripts.
 
 ## How to document schema changes
 
@@ -60,6 +61,24 @@ This file records changes to the Motora SQL Server database schema and the scrip
 ```
 
 ## Schema history
+
+### 2026-12-25 - Add optional reference data seed script
+
+- **Version:** Not a versioned schema update (seed/reference data only)
+- **Scripts:** `Database/Scripts/Seed/SeedReferenceData.sql`
+- **Change type:** Seed/reference data
+- **Summary:** Added an optional, idempotent script for canonical, non-sensitive reference data required by the application. It inserts only missing rows and never updates or deletes existing data. It does not create admin users, passwords, or application data.
+- **Tables and columns:**
+  - `Roles`: inserts `1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant` using `IDENTITY_INSERT`, matching `RoleEnum` IDs. Fails and rolls back if conflicting IDs/names already exist.
+  - `VehicleTypes`: inserts `Car`, `Motorcycle`, `Van`, `Truck`, `Bus`.
+  - `FuelTypes`: inserts `Petrol`, `Diesel`, `LPG`, `Hybrid`, `Electric`.
+  - `PaymentMethods`: inserts `Cash`, `Bank Transfer`, `Credit Card`, `Debit Card`, `Mobile Payment`, `Cheque` with `IsActive = 1` and UTC `CreatedAt`.
+  - `VehicleCompanies`: inserts 123 vehicle makes by unique `CompanyName`.
+  - `VehicleModels`: inserts 180 models mapped to their make and vehicle type by name; existing `(CompanyId, ModelName)` pairs are skipped.
+- **Relationships and constraints:** `VehicleModels.CompanyId` and `VehicleModels.VehicleTypeId` are resolved from the inserted or existing `VehicleCompanies` and `VehicleTypes` rows. Existing unique constraints and role foreign keys are respected; existing rows are never overwritten.
+- **Dependencies and execution order:** Run after the baseline scripts and any published incremental updates. Optional for fresh installations; the schema does not depend on it. Not a version-tracking update and must not insert into `dbo.DatabaseVersion`.
+- **Compatibility / rollback notes:** Re-runnable on local databases; wrapped in one transaction with `SET XACT_ABORT ON` and rollback on error. It contains no production data, personal information, credentials, or `.bak` files. To undo manually, remove only the seeded rows that are not referenced by application data.
+- **Follow-up required:** The first verified admin account (`People`, `Users`, `Employees`) must still be created locally as documented in `Database/README.md`; feature reference data such as `PartBrands`, `PartCategories`, `InspectionItems`, `Services`, and `Suppliers` can be added through the app after admin login.
 
 ### 2026-12-24 - Initial database schema baseline
 

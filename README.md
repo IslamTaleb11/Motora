@@ -86,7 +86,7 @@ The backend follows a layered architecture:
 
 ## Database
 
-Motora follows a **Database-First** approach. The original schema is stored as an immutable baseline in [`Database/Scripts/Baseline/`](Database/Scripts/Baseline), and every future schema change is a numbered incremental update in [`Database/Scripts/Updates/`](Database/Scripts/Updates). Together they are the source of truth for the schema; EF Core migrations are not used. The baseline creates the `Motora` database with 59 tables, indexes, foreign keys, default constraints, and check constraints.
+Motora follows a **Database-First** approach. The original schema is stored as an immutable baseline in [`Database/Scripts/Baseline/`](Database/Scripts/Baseline), and every future schema change is a numbered incremental update in [`Database/Scripts/Updates/`](Database/Scripts/Updates). Together they are the source of truth for the schema; EF Core migrations are not used. The baseline creates the `Motora` database with 59 tables, indexes, foreign keys, default constraints, and check constraints. An optional, idempotent script in [`Database/Scripts/Seed/SeedReferenceData.sql`](Database/Scripts/Seed/SeedReferenceData.sql) seeds canonical roles, vehicle lookups, and default payment methods; the baseline and update scripts remain schema-only.
 
 ### Database configuration
 
@@ -100,7 +100,13 @@ Motora follows a **Database-First** approach. The original schema is stored as a
    sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\03_ConstraintsAndIndexes.sql
    ```
 
-   The `Updates/` folder currently has no SQL scripts. Run any future `Database\Scripts\Updates\V*.sql` files in ascending version order after the baseline. Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all baseline and update scripts before running them.
+   The `Updates/` folder currently has no SQL scripts. Run any future `Database\Scripts\Updates\V*.sql` files in ascending version order after the baseline. Then, optionally but recommended, seed the canonical reference data:
+
+   ```powershell
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Seed\SeedReferenceData.sql
+   ```
+
+   Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all baseline, seed, and update scripts before running them.
 
    Existing developers updating an older database must run only the missing update scripts and never rerun the baseline or already-applied updates.
 
@@ -118,7 +124,7 @@ Motora follows a **Database-First** approach. The original schema is stored as a
 
    `appsettings.json` includes a commented local connection-string example. The backend reads `ConnectionStrings:DefaultConnection` in `Backend/PresentationLayer/PresentationLayer/Program.cs` and does not run EF Core migrations or create the schema automatically. Do not commit real credentials to `appsettings*.json` or any tracked file.
 
-The baseline scripts contain **schema only** (no seed/reference data). A fresh database has no `Roles` rows or admin user; add the required roles (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`) and initial admin/reference records locally before using registration, login, or features that depend on reference data.
+The baseline scripts contain **schema only** (no seed/reference data). The optional seed script inserts the six `Roles` rows (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`), vehicle types, fuel types, default payment methods, vehicle companies, and vehicle models. It does **not** create an admin user. Before using registration, login, or features that depend on reference data, follow the [Initial and reference data](Database/README.md#initial-and-reference-data) steps in [`Database/README.md`](Database/README.md), including creating the first verified admin account. Tables such as part brands/categories, inspection items, services, and suppliers can be added through the app after admin login.
 
 The baseline is immutable once published; never edit it for new features. Each future schema change must be a new `V###_Description.sql` update in `Database/Scripts/Updates/` with a matching entry in [`Database/Changelog.md`](Database/Changelog.md). See [`Database/README.md`](Database/README.md) for full SSMS setup steps, the fresh-install and existing-developer update workflows, version tracking, transaction/failure guidance, initial/reference data guidance, and the contributor workflow. The database folder contains no production data, credentials, or backup files.
 
@@ -134,6 +140,8 @@ Motora/
 │       │   ├── 01_CreateDatabase.sql
 │       │   ├── 02_Tables.sql
 │       │   └── 03_ConstraintsAndIndexes.sql
+│       ├── Seed/
+│       │   └── SeedReferenceData.sql
 │       └── Updates/
 │           └── .gitkeep
 ├── Backend/
@@ -191,7 +199,7 @@ Motora/
 
    `appsettings.Development.json` sets `FrontendUrl` to `http://localhost:5173`. See [Database configuration](#database-configuration) for SQL Server authentication and the database setup steps.
 
-2. Prepare the database by following [`Database/README.md`](Database/README.md): execute all scripts in `Database/Scripts/Baseline/` in order, then every script in `Database/Scripts/Updates/` in ascending version order.
+2. Prepare the database by following [`Database/README.md`](Database/README.md): execute all scripts in `Database/Scripts/Baseline/` in order, then every script in `Database/Scripts/Updates/` in ascending version order. Optionally run `Database/Scripts/Seed/SeedReferenceData.sql` for canonical reference data, then create the first verified admin account as described in [Initial and reference data](Database/README.md#initial-and-reference-data).
 
 3. Build and run the API:
 
