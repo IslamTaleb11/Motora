@@ -98,12 +98,11 @@ Motora follows a **Database-First** approach. The original schema is stored as a
    sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\01_CreateDatabase.sql
    sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\02_Tables.sql
    sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\03_ConstraintsAndIndexes.sql
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Updates\V001_CreateDatabaseVersion.sql
    ```
 
-   Run any future `Database\Scripts\Updates\V*.sql` files in ascending version order after `V001`; the example lists all update scripts currently in the repository. Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all baseline and update scripts before running them.
+   The `Updates/` folder currently has no SQL scripts. Run any future `Database\Scripts\Updates\V*.sql` files in ascending version order after the baseline. Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all baseline and update scripts before running them.
 
-   `V001_CreateDatabaseVersion.sql` creates `dbo.DatabaseVersion` and records version 1. Existing developers updating an older database must query `dbo.DatabaseVersion` and run only missing higher-version updates — never rerun the baseline or already-applied updates.
+   Existing developers updating an older database must run only the missing update scripts and never rerun the baseline or already-applied updates.
 
 3. Configure the backend connection string through `ConnectionStrings:DefaultConnection`. For local SQL Server Express with Windows authentication:
 
@@ -136,7 +135,7 @@ Motora/
 │       │   ├── 02_Tables.sql
 │       │   └── 03_ConstraintsAndIndexes.sql
 │       └── Updates/
-│           └── V001_CreateDatabaseVersion.sql
+│           └── .gitkeep
 ├── Backend/
 │   ├── Motora.slnx
 │   ├── BusinessLayer/

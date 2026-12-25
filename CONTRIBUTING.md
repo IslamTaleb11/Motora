@@ -125,7 +125,7 @@ Motora/
 │       │   ├── 02_Tables.sql
 │       │   └── 03_ConstraintsAndIndexes.sql
 │       └── Updates/
-│           └── V001_CreateDatabaseVersion.sql
+│           └── .gitkeep
 ├── Backend/
 │   ├── Motora.slnx
 │   ├── BusinessLayer/          # Services, DTOs, RBAC, email, storage, exceptions
@@ -268,7 +268,7 @@ Guidelines:
 Motora is Database-First and uses an immutable **Baseline + Incremental SQL Updates** workflow. SQL scripts are the source of truth; EF Core migrations are not used.
 
 - Never modify the published baseline scripts in `Database/Scripts/Baseline/` to introduce a new schema change.
-- Add every schema change as the next numbered script in `Database/Scripts/Updates/` (for example `V002_AddVehicleRegistrationNumber.sql`), with transaction handling and a `dbo.DatabaseVersion` insert.
+- Add every schema change as the next numbered script in `Database/Scripts/Updates/` (for example `V001_AddVehicleRegistrationNumber.sql`), with transaction handling and, once version tracking is initialized, a `dbo.DatabaseVersion` insert.
 - Add a matching entry to `Database/Changelog.md` in the same Pull Request, and include any necessary backend changes.
 - Test the new update against a database created from the baseline and all previous updates, and verify the complete fresh-install chain.
 - Never modify or delete published updates or historical changelog entries; correct published changes with a new numbered update.

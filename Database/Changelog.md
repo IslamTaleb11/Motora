@@ -9,12 +9,12 @@ This file records changes to the Motora SQL Server database schema and the scrip
 ## Baseline and incremental updates
 
 - **Baseline:** `Database/Scripts/Baseline/` contains the original exported Motora schema (`01_CreateDatabase.sql`, `02_Tables.sql`, `03_ConstraintsAndIndexes.sql`). It represents the original database state and is the starting point for every installation.
-- **Incremental updates:** `Database/Scripts/Updates/` contains numbered scripts such as `V001_CreateDatabaseVersion.sql`. Each script represents one specific schema change and records its version in `dbo.DatabaseVersion`.
+- **Incremental updates:** `Database/Scripts/Updates/` is reserved for numbered scripts such as `V001_<Description>.sql`. Each script represents one specific future schema change and, once version tracking is initialized, records its version in `dbo.DatabaseVersion`. No incremental update scripts are currently published.
 - **Baseline is immutable:** Once published, baseline scripts must never be modified to introduce new schema changes. The baseline must continue to reproduce the original schema even as Motora adds tables, columns, indexes, or constraints. Problems discovered in the baseline are corrected with a new update script, not by silently editing the baseline.
 - **Published updates are immutable:** Never modify or overwrite an update script that has already been published. If a correction is needed, publish a new numbered update script that references the original and document it with a new changelog entry.
-- **Numbering:** Use `V###_ShortDescription.sql` with the next consecutive three-digit number (`V001`, `V002`, `V003`, ...). Never reuse, skip, or renumber published version numbers. Zero padding keeps files in numeric order when sorted. `V001` is already published, so the next available version is `V002`.
-- **Applying updates:** Fresh installations run all baseline scripts in order, then every update in ascending version order. Existing installations query `dbo.DatabaseVersion` and run only the missing higher-version update scripts. They must not recreate the database, rerun the baseline, or rerun already-applied updates. See [`README.md`](README.md) for the complete installation and update workflow.
-- **Version tracking:** Developers initially run scripts manually in SSMS or with `sqlcmd`. Each update script inserts its own row into `dbo.DatabaseVersion` in the same transaction as its schema change. SQL Server does not automatically track executed SQL files, and no migration framework or EF Core migrations are used. Automatic update execution may be added later.
+- **Numbering:** Use `V###_ShortDescription.sql` with the next consecutive three-digit number, starting at `001` for the first published update (`V001`, `V002`, `V003`, ...). Never reuse, skip, or renumber published version numbers. Zero padding keeps files in numeric order when sorted.
+- **Applying updates:** Fresh installations run all baseline scripts in order, then every published update in ascending version order. Existing installations query `dbo.DatabaseVersion` (once version tracking is initialized) and run only the missing higher-version update scripts. They must not recreate the database, rerun the baseline, or rerun already-applied updates. See [`README.md`](README.md) for the complete installation and update workflow.
+- **Version tracking:** Developers initially run scripts manually in SSMS or with `sqlcmd`. Once version tracking is in use, each update script inserts its own row into `dbo.DatabaseVersion` in the same transaction as its schema change. SQL Server does not automatically track executed SQL files, and no migration framework or EF Core migrations are used. Automatic update execution may be added later. Do not insert version rows or invent history for updates that do not exist.
 - **No invented history:** Do not insert version rows for scripts that were never published or applied. Do not add placeholder or illustrative schema changes to the repository.
 
 ## How to document schema changes
@@ -60,17 +60,6 @@ This file records changes to the Motora SQL Server database schema and the scrip
 ```
 
 ## Schema history
-
-### 2026-12-25 - Introduce baseline and incremental update workflow
-
-- **Version:** V001
-- **Scripts:** `Database/Scripts/Updates/V001_CreateDatabaseVersion.sql`; baseline scripts relocated unchanged to `Database/Scripts/Baseline/01_CreateDatabase.sql`, `Database/Scripts/Baseline/02_Tables.sql`, and `Database/Scripts/Baseline/03_ConstraintsAndIndexes.sql`.
-- **Change type:** Version tracking / workflow.
-- **Summary:** Established the immutable baseline and numbered incremental update structure, and added `dbo.DatabaseVersion` so developers can record and inspect which update scripts have been applied.
-- **Tables and columns:** Added `dbo.DatabaseVersion` with `Version INT NOT NULL` (primary key `PK_DatabaseVersion`), `Description NVARCHAR(255) NOT NULL`, and `AppliedAt DATETIME2 NOT NULL` with default constraint `DF_DatabaseVersion_AppliedAt DEFAULT SYSUTCDATETIME()`.
-- **Relationships and constraints:** Primary key `PK_DatabaseVersion` on `Version`; default constraint `DF_DatabaseVersion_AppliedAt` on `AppliedAt`. No relationships to application tables.
-- **Dependencies and execution order:** `V001_CreateDatabaseVersion.sql` runs after all baseline scripts. Future incremental updates run after `V001` in ascending version order.
-- **Compatibility / rollback notes:** Fresh installations run the baseline then `V001`, which creates `dbo.DatabaseVersion` and records version 1. Existing installations with the original baseline schema run `V001` once; they must not rerun the baseline or recreate the database. The script wraps its change and version insert in a transaction so failures roll back both. The baseline scripts' contents were not modified; only their folder location changed. No version history was invented for other installations.
 
 ### 2026-12-24 - Initial database schema baseline
 
