@@ -49,9 +49,61 @@ git checkout V1
 
 ### 2. Create and configure the database
 
-Motora uses SQL Server **Database-First**: the SQL scripts are the schema source of truth, and the backend does not run EF Core migrations or create the schema automatically.
+Motora uses SQL Server **Database-First**: the SQL scripts are the schema source of truth, and the backend does not run EF Core migrations or create the schema automatically. In this step you will check SQL Server, run the baseline scripts, and seed the reference data.
 
-From the repository root, create the `Motora` database and apply the immutable baseline in order:
+#### 2.1 Make sure SQL Server is running
+
+Install SQL Server 2019 or later (Express or Developer is fine for local development) and either **SSMS** (graphical tool) or **`sqlcmd`** (command-line tool). You do **not** need both.
+
+Open **PowerShell** and check which local SQL Server services exist and whether they are running:
+
+```powershell
+Get-Service *SQL* | Format-Table Name, Status
+```
+
+- `MSSQL$SQLEXPRESS` with `Status = Running` means the default SQL Server Express instance is available at `.\SQLEXPRESS`.
+- `MSSQLSERVER` with `Status = Running` means a default SQL Server instance is available at `.` or `localhost`.
+- If the service exists but is stopped, start it from **Services** (`services.msc`) or run `Start-Service 'MSSQL$SQLEXPRESS'` in an **Administrator** PowerShell window.
+- If no SQL Server service is listed, install SQL Server first and reopen PowerShell.
+
+Check whether `sqlcmd` is available:
+
+```powershell
+sqlcmd -?
+```
+
+If `sqlcmd` is not recognized, either use the SSMS option in [2.4](#24-run-the-baseline-scripts) or install Microsoft's `sqlcmd` utility and reopen PowerShell.
+
+#### 2.2 Open PowerShell at the repository root
+
+The database commands use relative paths such as `Database\Scripts\...`, so they must be run from the folder that contains `README.md` and the `Database`, `Backend`, and `Frontend` folders. For example:
+
+```powershell
+cd C:\path\to\Motora
+Get-ChildItem
+Test-Path Database\Scripts\Baseline\01_CreateDatabase.sql
+```
+
+`Test-Path` must print `True`. Do not run the database commands from inside the `Frontend` folder or from SSMS's query window.
+
+#### 2.3 Test the SQL Server connection
+
+Before creating anything, confirm that `sqlcmd` can connect. For SQL Server Express with Windows authentication:
+
+```powershell
+sqlcmd -S ".\SQLEXPRESS" -E -C -Q "SELECT @@VERSION"
+```
+
+This prints the SQL Server version. If it fails, check that the service is running and use the right instance name:
+
+- Use `-S "."` instead of `-S ".\SQLEXPRESS"` when connecting to a default instance.
+- If your instance has a different name, replace `.\SQLEXPRESS` in every command in this step.
+- For SQL Server authentication, replace `-E` with `-U <user> -P "<password>"`.
+- `-S` is the server/instance, `-E` uses your Windows login, and `-C` trusts the local server certificate. The script commands below also use `-f 65001` (read files as UTF-8), `-b` (stop and return an error if the script fails), and `-i <file>` (run a script file).
+
+#### 2.4 Run the baseline scripts
+
+From the repository root, run these commands **in order**, one at a time, and wait for each to finish without errors before starting the next:
 
 ```powershell
 sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Baseline\01_CreateDatabase.sql
@@ -59,9 +111,15 @@ sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Baseline\02_Table
 sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Baseline\03_ConstraintsAndIndexes.sql
 ```
 
-Replace `.\SQLEXPRESS` with your SQL Server instance (for example `localhost`). `-E` uses Windows authentication; for SQL Server authentication, use `-U <user> -P "<password>"` instead. You can also execute the three files in the same order with **F5** in SSMS.
+- `01_CreateDatabase.sql` creates the `Motora` database.
+- `02_Tables.sql` creates the 59 baseline tables.
+- `03_ConstraintsAndIndexes.sql` adds indexes, foreign keys, default constraints, and check constraints.
 
-Next, apply any published incremental updates in ascending version order. `Database/Scripts/Updates/` currently contains no update scripts, so this loop does nothing today:
+**Alternative: use SSMS.** Open SQL Server Management Studio, connect to your instance (for example `.\SQLEXPRESS`) with Windows Authentication, then use **File > Open > File** to open each of the three scripts in the same order and press **F5** for each one. The scripts switch to the `Motora` database themselves, so you do not need to select it manually. Do not skip `01_CreateDatabase.sql`.
+
+#### 2.5 Apply incremental updates
+
+Next, apply any published incremental updates in ascending version order. `Database/Scripts/Updates/` currently contains no update scripts, so this loop does nothing today (it prints nothing, which is normal):
 
 ```powershell
 Get-ChildItem Database\Scripts\Updates\V*.sql |
@@ -71,13 +129,15 @@ Get-ChildItem Database\Scripts\Updates\V*.sql |
     }
 ```
 
-Then, optionally but recommended, seed the canonical reference data:
+#### 2.6 Seed the reference data (recommended)
+
+Run the optional seed script from the repository root:
 
 ```powershell
 sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Seed\SeedReferenceData.sql
 ```
 
-The seed script is transactional and idempotent. It inserts only missing reference rows:
+The seed script is transactional and idempotent. It inserts only missing reference rows and is safe to rerun:
 
 | Table | Rows seeded |
 | --- | ---: |
@@ -88,9 +148,21 @@ The seed script is transactional and idempotent. It inserts only missing referen
 | `VehicleCompanies` | 123 |
 | `VehicleModels` | 180 |
 
-The baseline and seed scripts create **no user accounts** and no admin password. If you skip the seed script, populate the required lookup tables manually as described in [`Database/README.md`](Database/README.md#initial-and-reference-data).
+#### 2.7 Verify the database
 
-The scripts create and target the database name `[Motora]`. If you choose a different local database name, update `[Motora]` consistently in every baseline, seed, and update script before running them. If you already have an older developer database, do **not** rerun the baseline; follow the incremental update workflow in [`Database/README.md`](Database/README.md).
+From the repository root, run:
+
+```powershell
+sqlcmd -S ".\SQLEXPRESS" -E -C -d Motora -Q "SET NOCOUNT ON; SELECT COUNT(*) AS TablesCount FROM sys.tables; SELECT COUNT(*) AS RolesCount FROM dbo.Roles;"
+```
+
+The result should show `TablesCount = 59` and `RolesCount = 6`. If you skipped the seed step, `RolesCount` will be `0`, but the database and tables should still exist.
+
+#### 2.8 Before moving on
+
+- The baseline and seed scripts create **no user accounts** and no admin password. If you skip the seed script, populate the required lookup tables manually as described in [`Database/README.md`](Database/README.md#initial-and-reference-data).
+- The scripts create and target the database name `[Motora]`. If you choose a different local database name, update `[Motora]` consistently in every baseline, seed, and update script before running them.
+- Do **not** rerun `01_CreateDatabase.sql` when the `Motora` database already exists; it will fail. If you already have an older developer database with data you want to keep, follow the incremental update workflow in [`Database/README.md`](Database/README.md) instead of rerunning the baseline. For a throwaway local database only, delete the `Motora` database in SSMS (or with `DROP DATABASE [Motora]`) and start again from `01_CreateDatabase.sql`.
 
 ### 3. Configure the backend
 
