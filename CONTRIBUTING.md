@@ -58,7 +58,7 @@ export JwtOptions__SecurityKey="<strong-random-signing-key>"
 export FrontendUrl="http://localhost:5173"
 ```
 
-Prepare the database by following [`Database/README.md`](Database/README.md) and running `Database/Scripts/01_CreateDatabase.sql`, `02_Tables.sql`, and `03_ConstraintsAndIndexes.sql` in order.
+Prepare the database by following [`Database/README.md`](Database/README.md): run all baseline scripts in `Database/Scripts/Baseline/` in order, then every incremental update in `Database/Scripts/Updates/` in ascending version order.
 
 Then build and run the API from the repository root:
 
@@ -120,9 +120,12 @@ Motora/
 │   ├── README.md
 │   ├── Changelog.md
 │   └── Scripts/
-│       ├── 01_CreateDatabase.sql
-│       ├── 02_Tables.sql
-│       └── 03_ConstraintsAndIndexes.sql
+│       ├── Baseline/
+│       │   ├── 01_CreateDatabase.sql
+│       │   ├── 02_Tables.sql
+│       │   └── 03_ConstraintsAndIndexes.sql
+│       └── Updates/
+│           └── V001_CreateDatabaseVersion.sql
 ├── Backend/
 │   ├── Motora.slnx
 │   ├── BusinessLayer/          # Services, DTOs, RBAC, email, storage, exceptions
@@ -258,8 +261,19 @@ Guidelines:
 - Keep permission definitions synchronized. Backend permissions live in `Backend/BusinessLayer/Authorization/Permissions.cs` and `RolePermissions.cs`; the frontend mirror lives in `Frontend/src/permissions.js`. Cite and check both sides when changing RBAC behavior.
 - Do not rename existing routes, controllers, namespaces, entity/table names, or database objects in unrelated changes.
 - Avoid breaking changes to existing API contracts. If a contract must change, document it in the Pull Request and update the frontend client in the same change where applicable.
-- Do not add database schema changes without updating the canonical scripts in `Database/Scripts/` and recording the change in `Database/Changelog.md`, and call out any required local database changes in your Pull Request. Motora is Database-First; do not introduce EF Core migrations.
 - Keep `Backend/Dockerfile` and `.dockerignore` paths consistent with the solution structure if you touch container configuration. The Docker build context is `Backend/`.
+
+## Database-specific contribution guidelines
+
+Motora is Database-First and uses an immutable **Baseline + Incremental SQL Updates** workflow. SQL scripts are the source of truth; EF Core migrations are not used.
+
+- Never modify the published baseline scripts in `Database/Scripts/Baseline/` to introduce a new schema change.
+- Add every schema change as the next numbered script in `Database/Scripts/Updates/` (for example `V002_AddVehicleRegistrationNumber.sql`), with transaction handling and a `dbo.DatabaseVersion` insert.
+- Add a matching entry to `Database/Changelog.md` in the same Pull Request, and include any necessary backend changes.
+- Test the new update against a database created from the baseline and all previous updates, and verify the complete fresh-install chain.
+- Never modify or delete published updates or historical changelog entries; correct published changes with a new numbered update.
+- Call out any required local database changes in your Pull Request, and never commit production data, credentials, or `.bak` backups.
+- See [`Database/README.md`](Database/README.md) for the full installation, existing-developer update, version-tracking, transaction/failure, and contributor workflows.
 
 ## Frontend-specific contribution guidelines
 

@@ -1,15 +1,31 @@
 # Database Changelog
 
-This file records changes to the Motora SQL Server database schema and the scripts under `Database/Scripts/`. Because Motora is Database-First, every schema Pull Request must include a corresponding entry here.
+This file records changes to the Motora SQL Server database schema and the scripts under `Database/Scripts/`. Because Motora is Database-First, every schema Pull Request must include:
+
+1. The corresponding incremental SQL update script under `Database/Scripts/Updates/`.
+2. A changelog entry in this file.
+3. Any necessary backend changes.
+
+## Baseline and incremental updates
+
+- **Baseline:** `Database/Scripts/Baseline/` contains the original exported Motora schema (`01_CreateDatabase.sql`, `02_Tables.sql`, `03_ConstraintsAndIndexes.sql`). It represents the original database state and is the starting point for every installation.
+- **Incremental updates:** `Database/Scripts/Updates/` contains numbered scripts such as `V001_CreateDatabaseVersion.sql`. Each script represents one specific schema change and records its version in `dbo.DatabaseVersion`.
+- **Baseline is immutable:** Once published, baseline scripts must never be modified to introduce new schema changes. The baseline must continue to reproduce the original schema even as Motora adds tables, columns, indexes, or constraints. Problems discovered in the baseline are corrected with a new update script, not by silently editing the baseline.
+- **Published updates are immutable:** Never modify or overwrite an update script that has already been published. If a correction is needed, publish a new numbered update script that references the original and document it with a new changelog entry.
+- **Numbering:** Use `V###_ShortDescription.sql` with the next consecutive three-digit number (`V001`, `V002`, `V003`, ...). Never reuse, skip, or renumber published version numbers. Zero padding keeps files in numeric order when sorted. `V001` is already published, so the next available version is `V002`.
+- **Applying updates:** Fresh installations run all baseline scripts in order, then every update in ascending version order. Existing installations query `dbo.DatabaseVersion` and run only the missing higher-version update scripts. They must not recreate the database, rerun the baseline, or rerun already-applied updates. See [`README.md`](README.md) for the complete installation and update workflow.
+- **Version tracking:** Developers initially run scripts manually in SSMS or with `sqlcmd`. Each update script inserts its own row into `dbo.DatabaseVersion` in the same transaction as its schema change. SQL Server does not automatically track executed SQL files, and no migration framework or EF Core migrations are used. Automatic update execution may be added later.
+- **No invented history:** Do not insert version rows for scripts that were never published or applied. Do not add placeholder or illustrative schema changes to the repository.
 
 ## How to document schema changes
 
-- Add a new entry at the top of the log for each change; do not rewrite or delete older entries.
+- Add a new entry at the top of the schema history section for each schema change; do not rewrite or delete older entries.
 - Use the format below. Keep entries factual and concise.
-- Add the changelog entry in the same Pull Request as the SQL script change.
+- Add the changelog entry in the same Pull Request as the SQL update script.
 - Document all affected objects, not just the main change. For example, adding a table also requires documenting its primary key, indexes, foreign keys, defaults, and check constraints.
-- Specify the script file(s) changed and the execution order. If a new script is added, use the next sequential number and state where it runs in the order.
-- Mention compatibility or deployment considerations: nullable/default requirements for existing rows, backfills, dependent views/procedures/functions, and rollback or manual steps.
+- Specify the update script file and version number. State dependencies and whether the script runs after a specific earlier version.
+- Mention compatibility or recovery considerations: nullable/default requirements for existing rows, backfills, dependent views/procedures/functions, and rollback or manual steps.
+- For corrections to previously published changes, create a new update script with the next version, document why the correction is needed, and reference the original version. Never rewrite or delete the original entry or script.
 - Never include production data, personal information, credentials, connection strings, or `.bak` files in a changelog entry or script.
 - Keep existing names, data types, constraints, and relationships unless the change explicitly requires modifying them. Do not introduce EF Core migrations.
 
@@ -25,23 +41,36 @@ This file records changes to the Motora SQL Server database schema and the scrip
 | Unique/check/default constraint | Constraint name if defined, table and column(s), exact expression, and behavior for existing rows. |
 | View / stored procedure / function | Object name, parameters/columns, dependent objects, and execution order after the tables and constraints it needs. |
 | Seed/reference data | Script name, purpose, and confirmation that it contains only non-sensitive reference data. |
+| Version tracking | Table definition, columns, constraints, and how fresh and existing installations initialize it. |
 
 ### Entry template
 
 ```markdown
-## YYYY-MM-DD - Short descriptive title
+### YYYY-MM-DD - Short descriptive title
 
+- **Version:** V### (omit for baseline or process-only entries)
 - **PR / Issue:** #<number> (optional)
-- **Scripts:** `Database/Scripts/<file>.sql`
-- **Change type:** New table / New column / Relationship / Index / Constraint / Other
+- **Scripts:** `Database/Scripts/Updates/V###_Description.sql`
+- **Change type:** New table / New column / Relationship / Index / Constraint / Correction / Other
 - **Summary:** What changed and why.
 - **Tables and columns:** Exact names, types, nullability, defaults, and backfill notes.
 - **Relationships and constraints:** Foreign keys, unique/check/default constraints, and index changes.
 - **Dependencies and execution order:** Any scripts or objects that must run before/after this change.
-- **Compatibility / rollback notes:** Impact on existing databases and how to apply or revert locally.
+- **Compatibility / rollback notes:** Impact on existing databases, initialization steps for fresh/existing installations, and how to recover or correct the change.
 ```
 
 ## Schema history
+
+### 2026-12-25 - Introduce baseline and incremental update workflow
+
+- **Version:** V001
+- **Scripts:** `Database/Scripts/Updates/V001_CreateDatabaseVersion.sql`; baseline scripts relocated unchanged to `Database/Scripts/Baseline/01_CreateDatabase.sql`, `Database/Scripts/Baseline/02_Tables.sql`, and `Database/Scripts/Baseline/03_ConstraintsAndIndexes.sql`.
+- **Change type:** Version tracking / workflow.
+- **Summary:** Established the immutable baseline and numbered incremental update structure, and added `dbo.DatabaseVersion` so developers can record and inspect which update scripts have been applied.
+- **Tables and columns:** Added `dbo.DatabaseVersion` with `Version INT NOT NULL` (primary key `PK_DatabaseVersion`), `Description NVARCHAR(255) NOT NULL`, and `AppliedAt DATETIME2 NOT NULL` with default constraint `DF_DatabaseVersion_AppliedAt DEFAULT SYSUTCDATETIME()`.
+- **Relationships and constraints:** Primary key `PK_DatabaseVersion` on `Version`; default constraint `DF_DatabaseVersion_AppliedAt` on `AppliedAt`. No relationships to application tables.
+- **Dependencies and execution order:** `V001_CreateDatabaseVersion.sql` runs after all baseline scripts. Future incremental updates run after `V001` in ascending version order.
+- **Compatibility / rollback notes:** Fresh installations run the baseline then `V001`, which creates `dbo.DatabaseVersion` and records version 1. Existing installations with the original baseline schema run `V001` once; they must not rerun the baseline or recreate the database. The script wraps its change and version insert in a transaction so failures roll back both. The baseline scripts' contents were not modified; only their folder location changed. No version history was invented for other installations.
 
 ### 2026-12-24 - Initial database schema baseline
 

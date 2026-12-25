@@ -86,21 +86,24 @@ The backend follows a layered architecture:
 
 ## Database
 
-Motora follows a **Database-First** approach. The SQL Server scripts in [`Database/Scripts/`](Database/Scripts) are the source of truth for the schema; EF Core migrations are not used. They create the `Motora` database with 59 tables, indexes, foreign keys, default constraints, and check constraints.
+Motora follows a **Database-First** approach. The original schema is stored as an immutable baseline in [`Database/Scripts/Baseline/`](Database/Scripts/Baseline), and every future schema change is a numbered incremental update in [`Database/Scripts/Updates/`](Database/Scripts/Updates). Together they are the source of truth for the schema; EF Core migrations are not used. The baseline creates the `Motora` database with 59 tables, indexes, foreign keys, default constraints, and check constraints.
 
 ### Database configuration
 
 1. Install SQL Server 2019 or later (SQL Server 2022+ recommended) and connect with SSMS (or `sqlcmd`).
 
-2. From the repository root, execute the scripts in order (or run them in SSMS):
+2. From the repository root, execute all baseline scripts in order, then every update script in `Database/Scripts/Updates/` in ascending version order (or run them in SSMS):
 
    ```powershell
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\01_CreateDatabase.sql
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\02_Tables.sql
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\03_ConstraintsAndIndexes.sql
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\01_CreateDatabase.sql
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\02_Tables.sql
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\03_ConstraintsAndIndexes.sql
+   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Updates\V001_CreateDatabaseVersion.sql
    ```
 
-   Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all three scripts before running them.
+   Run any future `Database\Scripts\Updates\V*.sql` files in ascending version order after `V001`; the example lists all update scripts currently in the repository. Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all baseline and update scripts before running them.
+
+   `V001_CreateDatabaseVersion.sql` creates `dbo.DatabaseVersion` and records version 1. Existing developers updating an older database must query `dbo.DatabaseVersion` and run only missing higher-version updates — never rerun the baseline or already-applied updates.
 
 3. Configure the backend connection string through `ConnectionStrings:DefaultConnection`. For local SQL Server Express with Windows authentication:
 
@@ -116,9 +119,9 @@ Motora follows a **Database-First** approach. The SQL Server scripts in [`Databa
 
    `appsettings.json` includes a commented local connection-string example. The backend reads `ConnectionStrings:DefaultConnection` in `Backend/PresentationLayer/PresentationLayer/Program.cs` and does not run EF Core migrations or create the schema automatically. Do not commit real credentials to `appsettings*.json` or any tracked file.
 
-The scripts contain **schema only** (no seed/reference data). A fresh database has no `Roles` rows or admin user; add the required roles (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`) and initial admin/reference records locally before using registration, login, or features that depend on reference data.
+The baseline scripts contain **schema only** (no seed/reference data). A fresh database has no `Roles` rows or admin user; add the required roles (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`) and initial admin/reference records locally before using registration, login, or features that depend on reference data.
 
-See [`Database/README.md`](Database/README.md) for full SSMS setup steps, SQL Server requirements, initial/reference data guidance, and how to submit future database changes. Schema changes are tracked in [`Database/Changelog.md`](Database/Changelog.md). The database folder contains no production data, credentials, or backup files.
+The baseline is immutable once published; never edit it for new features. Each future schema change must be a new `V###_Description.sql` update in `Database/Scripts/Updates/` with a matching entry in [`Database/Changelog.md`](Database/Changelog.md). See [`Database/README.md`](Database/README.md) for full SSMS setup steps, the fresh-install and existing-developer update workflows, version tracking, transaction/failure guidance, initial/reference data guidance, and the contributor workflow. The database folder contains no production data, credentials, or backup files.
 
 ## Repository structure
 
@@ -128,9 +131,12 @@ Motora/
 │   ├── README.md
 │   ├── Changelog.md
 │   └── Scripts/
-│       ├── 01_CreateDatabase.sql
-│       ├── 02_Tables.sql
-│       └── 03_ConstraintsAndIndexes.sql
+│       ├── Baseline/
+│       │   ├── 01_CreateDatabase.sql
+│       │   ├── 02_Tables.sql
+│       │   └── 03_ConstraintsAndIndexes.sql
+│       └── Updates/
+│           └── V001_CreateDatabaseVersion.sql
 ├── Backend/
 │   ├── Motora.slnx
 │   ├── BusinessLayer/
@@ -186,7 +192,7 @@ Motora/
 
    `appsettings.Development.json` sets `FrontendUrl` to `http://localhost:5173`. See [Database configuration](#database-configuration) for SQL Server authentication and the database setup steps.
 
-2. Prepare the database by following [`Database/README.md`](Database/README.md) and executing `Database/Scripts/01_CreateDatabase.sql`, `02_Tables.sql`, and `03_ConstraintsAndIndexes.sql` in order.
+2. Prepare the database by following [`Database/README.md`](Database/README.md): execute all scripts in `Database/Scripts/Baseline/` in order, then every script in `Database/Scripts/Updates/` in ascending version order.
 
 3. Build and run the API:
 
