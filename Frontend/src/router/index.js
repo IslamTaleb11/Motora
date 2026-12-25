@@ -5,7 +5,6 @@ import ResetPasswordView from '../views/ResetPasswordView.vue'
 import ResetPasswordConfirmView from '../views/ResetPasswordConfirmView.vue'
 import VerifyEmailView from '../views/VerifyEmailView.vue'
 import AboutView from '../views/AboutView.vue'
-import ApiTestView from '../views/ApiTestView.vue'
 import AccessDeniedView from '../views/AccessDeniedView.vue'
 import HomeView from '../views/HomeView.vue'
 import CustomersView from '../views/CustomersView.vue'
@@ -73,7 +72,6 @@ const routes = [
   },
   { path: '/access-denied', name: 'access-denied', component: AccessDeniedView, meta: auth() },
   { path: '/about', name: 'about', component: AboutView },
-  { path: '/api-test', name: 'api-test', component: ApiTestView },
   { path: '/customers', name: 'customers', component: CustomersView, meta: auth(PERMISSIONS.CustomersView) },
   { path: '/customer-complaints', name: 'customer-complaints', component: CustomerComplaintsView, meta: auth(PERMISSIONS.CustomerComplaintsView) },
   { path: '/customers/:id', name: 'customer-details', component: CustomerDetailsView, meta: auth(PERMISSIONS.CustomersView) },

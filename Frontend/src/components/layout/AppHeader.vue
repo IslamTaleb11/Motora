@@ -21,12 +21,6 @@
       </RouterLink>
       <div class="flex items-center gap-space-lg">
         <template v-if="authed">
-          <RouterLink
-            to="/api-test"
-            class="text-label-lg text-on-surface-variant hover:text-on-surface transition-colors"
-          >
-            API test
-          </RouterLink>
           <button
             class="text-label-lg text-on-surface-variant hover:text-on-surface transition-colors"
             @click="onLogout"
@@ -48,13 +42,13 @@
             Register
           </RouterLink>
         </template>
-        <a
+        <RouterLink
+          to="/documentation"
           class="text-label-lg text-on-surface-variant hover:text-on-surface transition-colors flex items-center gap-space-xs"
-          href="#"
         >
           <span class="material-symbols-outlined text-[18px]">help_center</span>
           <span class="hidden md:inline">Support</span>
-        </a>
+        </RouterLink>
       </div>
     </div>
   </header>

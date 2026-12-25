@@ -16,7 +16,7 @@ export default defineConfig(({ mode }) => {
       port: 5173,
       proxy: {
         // Proxy /api -> ASP.NET Core to avoid CORS in dev.
-        // Usage: fetch('/api/weatherforecast') instead of full URL.
+        // Usage: fetch('/api/...') instead of full URL.
         '/api': {
           target: apiUrl,
           changeOrigin: true,

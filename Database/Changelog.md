@@ -82,7 +82,7 @@ This file records changes to the Motora SQL Server database schema and the scrip
 
 ### 2026-12-24 - Initial database schema baseline
 
-- **Scripts:** `Database/Scripts/01_CreateDatabase.sql`, `Database/Scripts/02_Tables.sql`, `Database/Scripts/03_ConstraintsAndIndexes.sql`
+- **Scripts:** `Database/Scripts/Baseline/01_CreateDatabase.sql`, `Database/Scripts/Baseline/02_Tables.sql`, `Database/Scripts/Baseline/03_ConstraintsAndIndexes.sql`
 - **Source:** Schema-only SSMS export of the Motora database.
 - **Change type:** Initial baseline.
 - **Summary:** Organized the exported schema into a portable, ordered set of scripts for new local SQL Server environments.

@@ -138,9 +138,7 @@ Motora/
 │   │   └── PresentationLayer/  # Controllers, middleware, Program.cs, appsettings
 │   ├── Shared/                 # Shared enums and models
 │   ├── Dockerfile
-│   ├── .dockerignore
-│   ├── motora.sql
-│   └── BusinessLayer/Motora-Schema.sql
+│   └── .dockerignore
 ├── Frontend/
 │   ├── public/
 │   ├── src/

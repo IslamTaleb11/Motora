@@ -10,7 +10,7 @@ npm run dev
 ```
 
 - Frontend: http://localhost:5173
-- Routes: `/`, `/about`, `/api-test`
+- Routes: `/`, `/about`
 
 ## Backend connection
 
@@ -21,7 +21,6 @@ npm run dev
    ```
 2. Axios client: `src/api/http.js` (baseURL = `VITE_API_URL + /api`, JWT via `localStorage.auth_token`).
 3. In dev, `/api/*` is proxied by Vite (`vite.config.js`) to `VITE_API_URL` to avoid CORS.
-4. Test at http://localhost:5173/api-test (defaults to `GET /api/weatherforecast`).
 
 ### ASP.NET Core CORS (if you call backend directly, not via proxy)
 

@@ -419,9 +419,7 @@ Motora/
 │   │       └── appsettings.Development.json
 │   ├── Shared/
 │   ├── Dockerfile
-│   ├── .dockerignore
-│   ├── motora.sql
-│   └── BusinessLayer/Motora-Schema.sql
+│   └── .dockerignore
 ├── Frontend/
 │   ├── src/
 │   ├── public/
