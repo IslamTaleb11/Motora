@@ -91,8 +91,7 @@ The export leaves some constraints unnamed (11 primary keys, 2 unique constraint
 ## Required tools
 
 - A local SQL Server instance.
-- **SQL Server Management Studio (SSMS)** to execute the scripts.
-- Optional: `sqlcmd` if you prefer to run scripts from a terminal.
+- **SQL Server Management Studio (SSMS)** and/or **`sqlcmd`** to execute the scripts.
 - For running the backend after the database is ready: the [.NET SDK required by the backend](../README.md#prerequisites).
 
 ## Fresh installation (new developer)
@@ -136,12 +135,11 @@ The repository currently has no incremental update scripts. When update scripts 
    3. `Scripts/Baseline/03_ConstraintsAndIndexes.sql` — creates the non-constraint indexes, default constraints, foreign keys, and check constraints.
 5. Execute every incremental script in `Scripts/Updates/` in ascending version order. No update scripts currently exist; when they are added, run each one in numeric order.
 6. Optional but recommended: execute `Scripts/Seed/SeedReferenceData.sql` to insert the canonical roles, vehicle lookups, and default payment methods. If you skip it, you must populate the required tables manually as described in [Initial and reference data](#initial-and-reference-data).
-7. Create the first verified admin account as described in [Initial and reference data](#initial-and-reference-data). The baseline and seed script do not create any user accounts.
-8. Verify the schema:
+7. Verify the schema:
    - In Object Explorer, `Motora` should show the 59 baseline tables.
    - If any update scripts exist, verify the objects added or changed by each update.
-9. Configure your own local backend connection string as described in [Backend connection string](#backend-connection-string).
-10. Build and run the backend as described in [Run the backend](#run-the-backend).
+8. Configure and run the backend and frontend as described in the [root README](../README.md#installation-and-configuration). New users cannot register until the backend's Brevo email settings are configured; see [Initial and reference data](#initial-and-reference-data).
+9. Once the application is running, create and verify the first admin account as described in [Initial and reference data](#initial-and-reference-data). The baseline and seed script do not create any user accounts.
 
 The baseline scripts create and target the database name `Motora`. If you choose a different local database name, update `[Motora]` consistently in every baseline, seed, and update script before running them.
 
@@ -163,7 +161,7 @@ Then run any update scripts in `Database\Scripts\Updates\` in ascending version 
 sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Seed\SeedReferenceData.sql
 ```
 
-Adjust `-S ".\SQLEXPRESS"` to match your local instance. The `-E` flag uses Windows authentication; use `-U` and `-P` for SQL Server authentication. After the scripts complete, create the first admin account using the steps in [Initial and reference data](#initial-and-reference-data).
+Adjust `-S ".\SQLEXPRESS"` to match your local instance. The `-E` flag uses Windows authentication; use `-U` and `-P` for SQL Server authentication. After the scripts complete, configure and start the backend and frontend as described in the [root README](../README.md#installation-and-configuration), then create the first admin account using the steps in [Initial and reference data](#initial-and-reference-data).
 
 ## Updating an existing developer database
 
@@ -266,11 +264,13 @@ The backend reads `ConnectionStrings:DefaultConnection` in `Backend/Presentation
 From the repository root:
 
 ```powershell
-dotnet build Backend/Motora.slnx
-dotnet run --project Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
+dotnet build Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
+dotnet run --project Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj --launch-profile http
 ```
 
-The HTTP launch profile listens on `http://localhost:5267` and exposes Swagger in Development. For the frontend setup, see the [root README](../README.md#local-development).
+Building the startup project directly works with the .NET 8 SDK. `Backend/Motora.slnx` is the Visual Studio solution, but its `.slnx` CLI format requires .NET SDK 9.0.200 or later.
+
+The HTTP launch profile sets `ASPNETCORE_ENVIRONMENT=Development`, listens on `http://localhost:5267`, and exposes Swagger at `/swagger`. For the full local setup including required JWT, email, and frontend configuration, see the [root README](../README.md#installation-and-configuration).
 
 ## Initial and reference data
 
@@ -295,14 +295,15 @@ If you do not run the seed script, populate at least the six `Roles` rows and th
 
 Neither the baseline nor the seed script creates a login. Registration creates an employee with `RoleId = 1 (Pending)`, and login requires an `Employees` row with a valid role plus a verified email (`Users.EmailVerifiedAt`). No API can bootstrap the first admin, so initialize it locally:
 
-1. With `Roles` populated, register the first user through the app or registration endpoint. This creates rows in `People`, `Users`, and `Employees`.
-2. If email delivery is configured, verify the email through the app. Otherwise, mark the email verified and promote the employee to Admin in SQL:
+1. Configure the backend's Brevo settings (`BrevoSettings:ApiKey` or `BREVO_API_KEY`, `BrevoSettings:SenderEmail`, and a verified sender in Brevo) as described in the [root README](../README.md#3-configure-the-backend), then start the backend and frontend. Initial registration sends its verification email through Brevo inside the registration transaction; if Brevo is not configured or rejects the message, registration fails and rolls back without creating a user. The SMTP fallback is not used for initial registration.
+2. With `Roles` populated and the app running, register the first user through the app or registration endpoint. This creates rows in `People`, `Users`, and `Employees`. Verify the email using the link sent by Brevo. If registration succeeded but the email did not arrive, mark it verified locally with the SQL below.
+3. Sign in once to confirm the account works. New accounts have the `Pending` role (no permissions), so promote the employee to Admin (`RoleId = 2`) in SQL:
 
 ```sql
 USE [Motora];
 
 UPDATE u
-SET EmailVerifiedAt = SYSUTCDATETIME()
+SET EmailVerifiedAt = COALESCE(u.EmailVerifiedAt, SYSUTCDATETIME())
 FROM dbo.Users AS u
 WHERE u.Email = N'admin@example.com';
 
@@ -313,7 +314,9 @@ INNER JOIN dbo.Users AS u ON u.Id = e.UserId
 WHERE u.Email = N'admin@example.com';
 ```
 
-Replace `admin@example.com` with the email you registered. Use this only for local setup and never commit real credentials or personal data. After signing in, the admin can manage other employees and roles.
+Replace `admin@example.com` with the email you registered. The first update is a local fallback for confirming the email manually. After the SQL updates, sign out and sign back in so the new JWT contains the `Admin` role and permissions. Use this only for local setup and never commit real credentials or personal data.
+
+If you cannot configure Brevo, registration cannot create the first account. You would need to insert the `People`, `Users`, and `Employees` rows directly in SQL using a BCrypt password hash generated with the same `BCrypt.Net-Next` library used by `PasswordHasher`; no precomputed admin credentials or default password are provided in this repository.
 
 ### Feature reference data (admin can add after login)
 

@@ -36,8 +36,8 @@ All Pull Requests should target the **`V1`** branch.
 
 Prerequisites:
 
-- A .NET SDK capable of building `net8.0` projects (the Docker image uses `mcr.microsoft.com/dotnet/sdk:8.0`).
-- A SQL Server instance for the database.
+- The .NET 8 SDK (`8.0.x`) capable of building `net8.0` projects (the Docker image uses `mcr.microsoft.com/dotnet/sdk:8.0`).
+- A SQL Server 2019 or later instance for the database and SSMS or `sqlcmd`.
 - Docker (optional, only needed if you work on the container build).
 
 Configure the required backend settings as environment variables. Do not put real credentials in tracked files such as `appsettings.json` or `appsettings.Development.json`.
@@ -58,22 +58,24 @@ export JwtOptions__SecurityKey="<strong-random-signing-key>"
 export FrontendUrl="http://localhost:5173"
 ```
 
-Prepare the database by following [`Database/README.md`](Database/README.md): run all baseline scripts in `Database/Scripts/Baseline/` in order, then every incremental update in `Database/Scripts/Updates/` in ascending version order. Optionally run `Database/Scripts/Seed/SeedReferenceData.sql` for canonical roles and lookup data, then create the first verified admin account as described in [`Database/README.md`](Database/README.md#initial-and-reference-data).
+Registration verification emails require Brevo. Before creating the first account, configure `BrevoSettings__ApiKey` (or `BREVO_API_KEY`), `BrevoSettings__SenderEmail`, and a verified sender in Brevo as described in the [installation guide](README.md#3-configure-the-backend). Initial registration fails and rolls back if Brevo delivery fails; the SMTP fallback is not used for initial registration.
+
+Prepare the database by following [`Database/README.md`](Database/README.md): run all baseline scripts in `Database/Scripts/Baseline/` in order, then every incremental update in `Database/Scripts/Updates/` in ascending version order. Optionally run `Database/Scripts/Seed/SeedReferenceData.sql` for canonical roles and lookup data. After the app is running, create and promote the first verified admin account as described in [`Database/README.md`](Database/README.md#initial-and-reference-data).
 
 Then build and run the API from the repository root:
 
 ```bash
-dotnet build Backend/Motora.slnx
-dotnet run --project Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
+dotnet build Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
+dotnet run --project Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj --launch-profile http
 ```
 
-The HTTP launch profile listens on `http://localhost:5267` and exposes Swagger at `/swagger` in Development.
+The HTTP launch profile sets `ASPNETCORE_ENVIRONMENT=Development`, listens on `http://localhost:5267`, and exposes Swagger at `/swagger`. Build the startup project directly with the .NET 8 SDK; `Backend/Motora.slnx` requires .NET SDK 9.0.200 or later to build through the CLI.
 
 ### 3. Set up the frontend
 
 Prerequisites:
 
-- Node.js and npm. Use `npm ci` rather than `npm install` so the committed `Frontend/package-lock.json` is respected.
+- Node.js `^20.19.0 || >=22.12.0` and npm (required by Vite 8). Use `npm ci` rather than `npm install` so the committed `Frontend/package-lock.json` is respected.
 
 ```bash
 cd Frontend
@@ -169,7 +171,7 @@ Motora/
 └── .gitignore
 ```
 
-See [README.md](README.md) for the full architecture overview, environment variable reference, and deployment details.
+See [README.md](README.md) for the step-by-step installation and configuration guide, architecture overview, environment variable reference, and deployment details.
 
 ## Branch naming conventions
 
@@ -300,10 +302,10 @@ The repository currently does **not** include an automated test project or front
 
 Run the checks relevant to your change, and both if you changed shared behavior or both applications:
 
-- Backend build:
+- Backend build (works with the .NET 8 SDK; `Backend/Motora.slnx` requires .NET SDK 9.0.200+ if you prefer building the solution):
 
   ```bash
-  dotnet build Backend/Motora.slnx
+  dotnet build Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
   ```
 
 - Frontend dependency install and production build:

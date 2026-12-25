@@ -23,6 +23,301 @@ https://github.com/user-attachments/assets/3e70f9e4-a5e7-4efb-858e-084fd36973d8
 | CI/CD (backend) | `.github/workflows/azure-deploy.yml` | GitHub Actions, GHCR, Azure Web Apps Deploy |
 | CI/CD (frontend) | Vercel Git integration | Vercel (project root: `Frontend/`) |
 
+## Installation and configuration
+
+Follow these steps in order to run Motora locally. Commands are written for Windows PowerShell with SQL Server Express and Windows authentication. On macOS/Linux, use your SQL Server instance and `export NAME="value"` instead of `$env:NAME = "value"`.
+
+### Prerequisites
+
+- **Git** to clone the repository.
+- **SQL Server 2019 or later** (Express, Developer, Standard, or Enterprise; SQL Server 2022+ recommended) and **SQL Server Management Studio (SSMS)** and/or **`sqlcmd`**.
+- **.NET 8 SDK** (`dotnet --version` reports `8.0.x`) to build and run the `net8.0` backend.
+- **Node.js `^20.19.0 || >=22.12.0`** and npm for the frontend (required by Vite 8). Verify with `node --version` and `npm --version`.
+- **Brevo account with an API key and a verified sender email** for the first account's verification email. Registration calls Brevo inside its database transaction and rolls back if delivery fails, so configure Brevo before registering (see [Step 3](#3-configure-the-backend) and [Step 6](#6-create-and-verify-the-first-admin-account)).
+- **Optional:** Docker Desktop for container builds.
+- **Optional:** an Azure Storage account and connection string for vehicle damage photos. The API runs without it.
+
+> **Note:** `Backend/Motora.slnx` is the Visual Studio solution, but the `.slnx` CLI format requires .NET SDK 9.0.200 or later. The commands below build `PresentationLayer.csproj` directly and work with the .NET 8 SDK.
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/IslamTaleb11/Motora.git
+cd Motora
+git checkout V1
+```
+
+### 2. Create and configure the database
+
+Motora uses SQL Server **Database-First**: the SQL scripts are the schema source of truth, and the backend does not run EF Core migrations or create the schema automatically.
+
+From the repository root, create the `Motora` database and apply the immutable baseline in order:
+
+```powershell
+sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Baseline\01_CreateDatabase.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Baseline\02_Tables.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Baseline\03_ConstraintsAndIndexes.sql
+```
+
+Replace `.\SQLEXPRESS` with your SQL Server instance (for example `localhost`). `-E` uses Windows authentication; for SQL Server authentication, use `-U <user> -P "<password>"` instead. You can also execute the three files in the same order with **F5** in SSMS.
+
+Next, apply any published incremental updates in ascending version order. `Database/Scripts/Updates/` currently contains no update scripts, so this loop does nothing today:
+
+```powershell
+Get-ChildItem Database\Scripts\Updates\V*.sql |
+    Sort-Object Name |
+    ForEach-Object {
+        sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i $_.FullName
+    }
+```
+
+Then, optionally but recommended, seed the canonical reference data:
+
+```powershell
+sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -b -i Database\Scripts\Seed\SeedReferenceData.sql
+```
+
+The seed script is transactional and idempotent. It inserts only missing reference rows:
+
+| Table | Rows seeded |
+| --- | ---: |
+| `Roles` | 6 (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`) |
+| `VehicleTypes` | 5 |
+| `FuelTypes` | 5 |
+| `PaymentMethods` | 6 |
+| `VehicleCompanies` | 123 |
+| `VehicleModels` | 180 |
+
+The baseline and seed scripts create **no user accounts** and no admin password. If you skip the seed script, populate the required lookup tables manually as described in [`Database/README.md`](Database/README.md#initial-and-reference-data).
+
+The scripts create and target the database name `[Motora]`. If you choose a different local database name, update `[Motora]` consistently in every baseline, seed, and update script before running them. If you already have an older developer database, do **not** rerun the baseline; follow the incremental update workflow in [`Database/README.md`](Database/README.md).
+
+### 3. Configure the backend
+
+Open a PowerShell terminal at the repository root. Environment variables are per terminal session, so set them in the **same terminal** where you run `dotnet run`:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Database=Motora;Trusted_Connection=True;TrustServerCertificate=True;"
+$env:FrontendUrl = "http://localhost:5173"
+
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$keyBytes = New-Object byte[] 64
+$rng.GetBytes($keyBytes)
+$env:JwtOptions__SecurityKey = [Convert]::ToBase64String($keyBytes)
+```
+
+For SQL Server authentication, use placeholders and keep the real credentials local:
+
+```powershell
+$env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Database=Motora;User Id=<user>;Password=<password>;TrustServerCertificate=True;"
+```
+
+`JwtOptions__SecurityKey` signs access tokens. The command above generates a new random key each session; you can also reuse a strong key stored in your local password manager. Never commit real keys or credentials to `appsettings*.json` or any tracked file.
+
+Registration verification emails are sent through **Brevo** only. Configure these values before registering the first account:
+
+```powershell
+$env:BrevoSettings__ApiKey = "<brevo-api-key>"
+$env:BrevoSettings__SenderEmail = "<verified-sender@example.com>"
+$env:BrevoSettings__SenderName = "Motora"
+$env:SmtpSettings__FromEmail = "<verified-sender@example.com>"
+$env:SmtpSettings__FromName = "Motora"
+```
+
+- The sender email must be verified in Brevo.
+- `BREVO_API_KEY` is accepted as a fallback for `BrevoSettings__ApiKey`.
+- Registration calls Brevo before committing; if the key is missing or invalid, or Brevo rejects the sender, registration fails with an error and rolls back, leaving no user rows.
+- `SmtpSettings__FromEmail` and `SmtpSettings__FromName` are used by password-reset and resend-verification emails when the Brevo key is configured. SMTP fallback settings (`SmtpSettings__Host`, `SmtpSettings__Port`, `SmtpSettings__Username`, `SmtpSettings__Password`) can be used for those emails, but they are **not** used by initial registration.
+
+**Optional — Azure Blob Storage for damage photos.** The API starts without storage configured, but photo upload and read operations require it:
+
+```powershell
+$env:Storage__Azure__ConnectionString = "<azure-storage-connection-string>"
+$env:Storage__Azure__ContainerName = "vehicle-damage"
+$env:Storage__Azure__SasExpiryMinutes = "120"
+```
+
+Use an account-key based connection string so time-limited read SAS URLs can be generated. The private container is created on first use if it does not exist. See the [backend environment variables](#backend-environment-variables) table for defaults.
+
+### 4. Build and start the backend
+
+From the repository root in the terminal where you set the backend variables:
+
+```powershell
+dotnet build Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
+dotnet run --project Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj --launch-profile http
+```
+
+The `http` launch profile sets `ASPNETCORE_ENVIRONMENT=Development` and listens on `http://localhost:5267`. Swagger is available in Development at `http://localhost:5267/swagger`. Leave this terminal running while you set up and use the frontend.
+
+### 5. Configure and start the frontend
+
+Open a second terminal and run:
+
+```powershell
+cd Frontend
+npm ci
+Copy-Item .env.example .env
+```
+
+Set `Frontend/.env` to the local backend origin:
+
+```env
+VITE_API_URL=http://localhost:5267
+```
+
+Use the backend origin only — no trailing slash and no `/api` path; Axios and the Vite proxy add `/api` themselves. In development, Vite proxies `/api` requests to `VITE_API_URL`, avoiding browser CORS. In a production build, Axios calls `${VITE_API_URL}/api` directly. `VITE_API_URL` is a public build-time value; never put secrets in `Frontend/.env` or any `VITE_*` variable. Restart the dev server after changing `.env`.
+
+Start the Vite dev server:
+
+```powershell
+npm run dev
+```
+
+Open `http://localhost:5173`. To verify a production build, run `npm run build`; the output is written to `Frontend/dist`.
+
+### 6. Create and verify the first admin account
+
+With both the backend and frontend running:
+
+1. Open `http://localhost:5173/register` and register the first account. The password must be at least 8 characters and contain uppercase and lowercase letters, a digit, and a special character.
+2. Brevo sends a verification email. Open the link in that email; it loads `/verify-email` and confirms your address. Then sign in at `http://localhost:5173/login`.
+3. New registrations receive the `Pending` role (`RoleId = 1`), which has no permissions. Promote the first user to `Admin` (`RoleId = 2`) locally with SSMS or `sqlcmd`:
+
+   ```sql
+   USE [Motora];
+
+   UPDATE u
+   SET EmailVerifiedAt = COALESCE(u.EmailVerifiedAt, SYSUTCDATETIME())
+   FROM dbo.Users AS u
+   WHERE u.Email = N'admin@example.com';
+
+   UPDATE e
+   SET RoleId = 2
+   FROM dbo.Employees AS e
+   INNER JOIN dbo.Users AS u ON u.Id = e.UserId
+   WHERE u.Email = N'admin@example.com';
+   ```
+
+   Replace `admin@example.com` with the email you registered. The first statement also marks the email verified if the message did not arrive; use it only for local setup and never commit real emails or credentials.
+4. Sign out and sign back in. The new access token contains the `Admin` role and permissions, so admin screens such as `/employees` and reference-data management become available.
+
+No user accounts, passwords, or default admin credentials are committed to the repository. Use the admin account to create feature reference records that are not part of the optional seed script (for example part brands/categories, inspection items, services, and suppliers) through the app. See [`Database/README.md`](Database/README.md#initial-and-reference-data) for details.
+
+### 7. Verify the installation
+
+- `http://localhost:5267/swagger` loads the Swagger UI.
+- `http://localhost:5173` loads the frontend, and browser network requests to `/api/*` reach the backend on port `5267`.
+- The first account can register, verify its email, and sign in; after the SQL promotion and a fresh sign-in, admin-only screens load.
+
+### Troubleshooting
+
+| Symptom | Likely cause | Fix |
+| --- | --- | --- |
+| Backend exits with `FrontendUrl is not configured` | `FrontendUrl` is missing from that terminal's configuration | Set `$env:FrontendUrl = "http://localhost:5173"` in the backend terminal and restart. |
+| Authentication fails, or the backend reports a missing `JwtOptions:SecurityKey` | `JwtOptions__SecurityKey` is not set in the backend terminal | Set a strong random key in the same terminal and restart the backend. |
+| Backend cannot connect to SQL Server or returns database errors | Wrong instance/credentials, missing database, or connection string not set in the backend terminal | Test with `sqlcmd -S ".\SQLEXPRESS" -E -C -d Motora -Q "SELECT 1"`, use the matching connection string in the same terminal, and restart. |
+| Registration returns HTTP 500 and creates no rows | Brevo API key is missing/invalid, or the sender is not verified/rejected | Set `BrevoSettings__ApiKey` and `BrevoSettings__SenderEmail` in the backend terminal, verify the sender in Brevo, check the backend console, and retry. Failed registrations roll back. |
+| Registration succeeds but the verification email does not arrive | Email filtered as spam, or sender delivery problem in Brevo | Check Brevo's delivery log and spam; if needed, mark `Users.EmailVerifiedAt` and promote the user with the SQL in [Step 6](#6-create-and-verify-the-first-admin-account), then sign in. |
+| Login says `Please verify your email first` | The account's `Users.EmailVerifiedAt` is still `NULL` | Click the verification link, or set `EmailVerifiedAt` with the SQL in Step 6, then sign in again. |
+| API returns `403 Email not verified` or permissions are missing after promotion | The existing token was issued before verification/promotion | Sign out and sign back in to get a fresh token; confirm the SQL updates affected the user's row. |
+| Frontend cannot reach the API, or requests go to the hosted Azure backend | `VITE_API_URL` is not set to the local backend, or the dev server was not restarted | Set `VITE_API_URL=http://localhost:5267` in `Frontend/.env`, restart `npm run dev`, and keep the backend running. |
+| `429 Too Many Requests` during auth requests | Authentication rate limits were hit | Wait and retry; avoid repeated rapid login, registration, or resend attempts. |
+| `dotnet build Backend/Motora.slnx` fails with `MSB4068` or unrecognized `<Solution>` | The `.slnx` format is not supported by .NET 8 SDK | Use the `dotnet build` command targeting `PresentationLayer.csproj` from Step 4, or install .NET SDK 9.0.200 or later. |
+| `npm ci` reports an unsupported Node.js version | Node.js is older than Vite 8 requires | Install Node.js `^20.19.0 || >=22.12.0`, reopen the terminal, and rerun `npm ci`. |
+
+### Configuration reference
+
+These tables list the settings used by the backend and frontend. Real credentials, keys, and connection strings belong only in untracked local configuration, environment variables, or hosting platform secrets.
+
+#### Backend environment variables
+
+ASP.NET Core maps double-underscore environment variables to configuration sections (`Section__Key`). Values from environment variables override `appsettings.json` and `appsettings.Development.json`.
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `ConnectionStrings__DefaultConnection` | Yes | SQL Server connection string used by EF Core. |
+| `JwtOptions__SecurityKey` | Yes | Symmetric signing key for JWT access tokens (HMAC SHA-256). Use a long random value; never commit it. |
+| `JwtOptions__Issuer` | No | JWT issuer (default `Motora`). |
+| `JwtOptions__Audience` | No | JWT audience (default `Motora`). |
+| `JwtOptions__ExpiresInMinutes` | No | Access-token lifetime in minutes (default `15`). |
+| `JwtOptions__RefreshTokenExpiresInMinutes` | No | Refresh-token lifetime in minutes (default `10080`, seven days). |
+| `FrontendUrl` | Yes | Frontend origin used for CORS and links in emails. Local Development default is `http://localhost:5173` (from `appsettings.Development.json`); the base default is `https://www.motora.software`. |
+| `BrevoSettings__ApiKey` or `BREVO_API_KEY` | Required for registration | Brevo API key used for registration verification emails and password-reset/resend emails. `BREVO_API_KEY` is the flat environment-variable fallback. |
+| `BrevoSettings__SenderEmail` | Required with Brevo | Verified Brevo sender email used for registration verification emails. Override the tracked default with your own verified sender. |
+| `BrevoSettings__SenderName` | No | Sender display name for registration verification emails (default `Motora`). |
+| `SmtpSettings__FromEmail` | Recommended with Brevo | Sender email used by password-reset/resend emails (both Brevo HTTP and SMTP paths). Set it to your verified sender. |
+| `SmtpSettings__FromName` | No | Sender display name for password-reset/resend emails (default `Motora`). |
+| `BrevoSettings__ApiUrl` | No | Brevo endpoint override used by password-reset/resend emails (default `https://api.brevo.com/v3/smtp/email`). |
+| `SmtpSettings__Host` | Optional fallback | SMTP host for password-reset/resend emails when no Brevo API key is configured. Not used by initial registration. |
+| `SmtpSettings__Port` | Optional fallback | SMTP port (default `587`, STARTTLS). |
+| `SmtpSettings__Username` | Optional fallback | SMTP username. |
+| `SmtpSettings__Password` | Optional fallback | SMTP password. |
+| `Storage__Azure__ConnectionString` | Optional | Azure Storage connection string for vehicle damage photos. The API runs without it, but photo operations require it. |
+| `Storage__Azure__ContainerName` | Optional | Private blob container name (default `vehicle-damage`). |
+| `Storage__Azure__SasExpiryMinutes` | Optional | Lifetime of read SAS URLs in minutes (default `120`). |
+| `ASPNETCORE_ENVIRONMENT` | Launch/container | `Development` enables Swagger and the local development settings. The local launch profiles set `Development`; the Docker image sets `Production`. |
+| `PORT` | Container | Container listening port consumed by the Docker entrypoint (default `8080`). |
+
+CORS allows `FrontendUrl`, `https://motora.software`, and `https://www.motora.software`.
+
+#### Frontend environment variables
+
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `VITE_API_URL` | Yes for local/production configuration | Public backend origin without `/api`, for example `http://localhost:5267` locally or `https://<your-backend-host>` in production. Injected at build time. Contains no secrets. |
+
+Do not put server-side credentials in frontend environment variables; `VITE_*` values are exposed to browsers.
+
+## Repository structure
+
+```text
+Motora/
+├── Database/
+│   ├── README.md
+│   ├── Changelog.md
+│   └── Scripts/
+│       ├── Baseline/
+│       │   ├── 01_CreateDatabase.sql
+│       │   ├── 02_Tables.sql
+│       │   └── 03_ConstraintsAndIndexes.sql
+│       ├── Seed/
+│       │   └── SeedReferenceData.sql
+│       └── Updates/
+│           └── .gitkeep
+├── Backend/
+│   ├── Motora.slnx
+│   ├── BusinessLayer/
+│   ├── DataAccessLayer/
+│   ├── PresentationLayer/
+│   │   └── PresentationLayer/
+│   │       ├── Controllers/
+│   │       ├── Middleware/
+│   │       ├── Program.cs
+│   │       ├── appsettings.json
+│   │       └── appsettings.Development.json
+│   ├── Shared/
+│   ├── Dockerfile
+│   ├── .dockerignore
+│   ├── motora.sql
+│   └── BusinessLayer/Motora-Schema.sql
+├── Frontend/
+│   ├── src/
+│   ├── public/
+│   ├── package.json
+│   ├── package-lock.json
+│   ├── vite.config.js
+│   ├── vercel.json
+│   └── .env.example
+├── .github/
+│   └── workflows/
+│       └── azure-deploy.yml
+├── README.md
+├── CONTRIBUTING.md
+├── LICENSE
+└── .gitignore
+```
+
 ## Architecture
 
 ```text
@@ -86,205 +381,13 @@ The backend follows a layered architecture:
 
 ## Database
 
-Motora follows a **Database-First** approach. The original schema is stored as an immutable baseline in [`Database/Scripts/Baseline/`](Database/Scripts/Baseline), and every future schema change is a numbered incremental update in [`Database/Scripts/Updates/`](Database/Scripts/Updates). Together they are the source of truth for the schema; EF Core migrations are not used. The baseline creates the `Motora` database with 59 tables, indexes, foreign keys, default constraints, and check constraints. An optional, idempotent script in [`Database/Scripts/Seed/SeedReferenceData.sql`](Database/Scripts/Seed/SeedReferenceData.sql) seeds canonical roles, vehicle lookups, and default payment methods; the baseline and update scripts remain schema-only.
+Motora follows a **Database-First** approach. The original schema is stored as an immutable baseline in [`Database/Scripts/Baseline/`](Database/Scripts/Baseline), and every future schema change is a numbered incremental update in [`Database/Scripts/Updates/`](Database/Scripts/Updates). Together they are the source of truth for the schema; EF Core migrations are not used.
 
-### Database configuration
+- **`Scripts/Baseline/`** creates the `Motora` database schema: 59 tables, indexes, foreign keys, default constraints, and check constraints.
+- **`Scripts/Updates/`** is reserved for numbered incremental scripts such as `V001_<Description>.sql`. There are currently no published update scripts.
+- **`Scripts/Seed/SeedReferenceData.sql`** is an optional, transactional, idempotent script that seeds canonical reference rows (roles, vehicle lookups, and default payment methods). It does not create users or admin accounts and does not change the schema.
 
-1. Install SQL Server 2019 or later (SQL Server 2022+ recommended) and connect with SSMS (or `sqlcmd`).
-
-2. From the repository root, execute all baseline scripts in order, then every update script in `Database/Scripts/Updates/` in ascending version order (or run them in SSMS):
-
-   ```powershell
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\01_CreateDatabase.sql
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\02_Tables.sql
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Baseline\03_ConstraintsAndIndexes.sql
-   ```
-
-   The `Updates/` folder currently has no SQL scripts. Run any future `Database\Scripts\Updates\V*.sql` files in ascending version order after the baseline. Then, optionally but recommended, seed the canonical reference data:
-
-   ```powershell
-   sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i Database\Scripts\Seed\SeedReferenceData.sql
-   ```
-
-   Adjust `-S ".\SQLEXPRESS"` to match your SQL Server instance. The scripts target the database name `Motora`; if you choose a different local name, update `[Motora]` consistently in all baseline, seed, and update scripts before running them.
-
-   Existing developers updating an older database must run only the missing update scripts and never rerun the baseline or already-applied updates.
-
-3. Configure the backend connection string through `ConnectionStrings:DefaultConnection`. For local SQL Server Express with Windows authentication:
-
-   ```powershell
-   $env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Database=Motora;Trusted_Connection=True;TrustServerCertificate=True;"
-   ```
-
-   For SQL Server authentication, use placeholders and keep real credentials local:
-
-   ```powershell
-   $env:ConnectionStrings__DefaultConnection = "Server=<server>;Database=Motora;User Id=<user>;Password=<password>;TrustServerCertificate=True;"
-   ```
-
-   `appsettings.json` includes a commented local connection-string example. The backend reads `ConnectionStrings:DefaultConnection` in `Backend/PresentationLayer/PresentationLayer/Program.cs` and does not run EF Core migrations or create the schema automatically. Do not commit real credentials to `appsettings*.json` or any tracked file.
-
-The baseline scripts contain **schema only** (no seed/reference data). The optional seed script inserts the six `Roles` rows (`1 Pending`, `2 Admin`, `3 Manager`, `4 Mechanic`, `5 Receptionist`, `6 Accountant`), vehicle types, fuel types, default payment methods, vehicle companies, and vehicle models. It does **not** create an admin user. Before using registration, login, or features that depend on reference data, follow the [Initial and reference data](Database/README.md#initial-and-reference-data) steps in [`Database/README.md`](Database/README.md), including creating the first verified admin account. Tables such as part brands/categories, inspection items, services, and suppliers can be added through the app after admin login.
-
-The baseline is immutable once published; never edit it for new features. Each future schema change must be a new `V###_Description.sql` update in `Database/Scripts/Updates/` with a matching entry in [`Database/Changelog.md`](Database/Changelog.md). See [`Database/README.md`](Database/README.md) for full SSMS setup steps, the fresh-install and existing-developer update workflows, version tracking, transaction/failure guidance, initial/reference data guidance, and the contributor workflow. The database folder contains no production data, credentials, or backup files.
-
-## Repository structure
-
-```text
-Motora/
-├── Database/
-│   ├── README.md
-│   ├── Changelog.md
-│   └── Scripts/
-│       ├── Baseline/
-│       │   ├── 01_CreateDatabase.sql
-│       │   ├── 02_Tables.sql
-│       │   └── 03_ConstraintsAndIndexes.sql
-│       ├── Seed/
-│       │   └── SeedReferenceData.sql
-│       └── Updates/
-│           └── .gitkeep
-├── Backend/
-│   ├── Motora.slnx
-│   ├── BusinessLayer/
-│   ├── DataAccessLayer/
-│   ├── PresentationLayer/
-│   │   └── PresentationLayer/
-│   │       ├── Controllers/
-│   │       ├── Middleware/
-│   │       ├── Program.cs
-│   │       ├── appsettings.json
-│   │       └── appsettings.Development.json
-│   ├── Shared/
-│   ├── Dockerfile
-│   ├── .dockerignore
-│   ├── motora.sql
-│   └── BusinessLayer/Motora-Schema.sql
-├── Frontend/
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   ├── package-lock.json
-│   ├── vite.config.js
-│   ├── vercel.json
-│   └── .env.example
-├── .github/
-│   └── workflows/
-│       └── azure-deploy.yml
-├── README.md
-├── LICENSE
-└── .gitignore
-```
-
-## Local development
-
-### Prerequisites
-
-- .NET SDK capable of building `net8.0` projects (the Docker image uses `mcr.microsoft.com/dotnet/sdk:8.0`)
-- SQL Server 2019 or later for the backend database (SQL Server 2022+ recommended; see [`Database/README.md`](Database/README.md))
-- Node.js and npm for the frontend
-- Docker (optional, for container builds)
-
-### Backend setup
-
-1. Configure backend settings locally using environment variables or ASP.NET Core user secrets. Do not commit secrets to `appsettings*.json`.
-
-   Minimum required for local development:
-
-   ```powershell
-   $env:ConnectionStrings__DefaultConnection = "Server=localhost\SQLEXPRESS;Database=Motora;Trusted_Connection=True;TrustServerCertificate=True;"
-   $env:JwtOptions__SecurityKey = "<strong-random-signing-key>"
-   $env:FrontendUrl = "http://localhost:5173"
-   ```
-
-   `appsettings.Development.json` sets `FrontendUrl` to `http://localhost:5173`. See [Database configuration](#database-configuration) for SQL Server authentication and the database setup steps.
-
-2. Prepare the database by following [`Database/README.md`](Database/README.md): execute all scripts in `Database/Scripts/Baseline/` in order, then every script in `Database/Scripts/Updates/` in ascending version order. Optionally run `Database/Scripts/Seed/SeedReferenceData.sql` for canonical reference data, then create the first verified admin account as described in [Initial and reference data](Database/README.md#initial-and-reference-data).
-
-3. Build and run the API:
-
-   ```powershell
-   dotnet build Backend/Motora.slnx
-   dotnet run --project Backend/PresentationLayer/PresentationLayer/PresentationLayer.csproj
-   ```
-
-   The HTTP launch profile listens on `http://localhost:5267` and exposes Swagger in Development.
-
-### Frontend setup
-
-1. Install dependencies:
-
-   ```bash
-   cd Frontend
-   npm ci
-   ```
-
-2. Create `Frontend/.env` from `Frontend/.env.example`:
-
-   ```env
-   VITE_API_URL=https://<your-backend-host>
-   ```
-
-   In development, Vite proxies `/api` to `VITE_API_URL` (see `Frontend/vite.config.js`). In production builds, Axios requests `${VITE_API_URL}/api` directly.
-
-3. Start the dev server:
-
-   ```bash
-   npm run dev
-   ```
-
-   The app runs at `http://localhost:5173`.
-
-4. Create a production build:
-
-   ```bash
-   npm run build
-   ```
-
-   Output is written to `Frontend/dist`.
-
-## Environment variables
-
-Use placeholders below when configuring environments. Real credentials belong only in local untracked `.env` files or the hosting platform's configuration/secrets.
-
-### Backend (Azure App Service application settings)
-
-ASP.NET Core maps double-underscore environment variables to configuration sections (`Section__Key`).
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `ConnectionStrings__DefaultConnection` | Yes | SQL Server connection string used by EF Core. |
-| `JwtOptions__SecurityKey` | Yes | Symmetric signing key for access tokens. |
-| `JwtOptions__Issuer` | No | JWT issuer (default `Motora`; set in `appsettings.json`). |
-| `JwtOptions__Audience` | No | JWT audience (default `Motora`; set in `appsettings.json`). |
-| `JwtOptions__ExpiresInMinutes` | No | Access-token lifetime in minutes (default `15`). |
-| `JwtOptions__RefreshTokenExpiresInMinutes` | No | Refresh-token lifetime in minutes (default `10080`). |
-| `FrontendUrl` | Yes | Frontend origin used for CORS and email links, e.g. `https://motora.software`. |
-| `BREVO_API_KEY` or `BrevoSettings__ApiKey` | Email | Brevo API key for transactional email. |
-| `BrevoSettings__SenderEmail` | Email | Brevo sender email address. |
-| `BrevoSettings__SenderName` | Email | Brevo sender display name. |
-| `BrevoSettings__ApiUrl` | No | Brevo send endpoint (default `https://api.brevo.com/v3/smtp/email`). |
-| `SmtpSettings__Host` | Fallback | SMTP host when Brevo API is not configured. |
-| `SmtpSettings__Port` | Fallback | SMTP port (default `587`). |
-| `SmtpSettings__Username` | Fallback | SMTP username. |
-| `SmtpSettings__Password` | Fallback | SMTP password. |
-| `SmtpSettings__FromEmail` | Fallback | SMTP sender email. |
-| `SmtpSettings__FromName` | Fallback | SMTP sender name. |
-| `Storage__Azure__ConnectionString` | Optional | Azure Blob Storage connection string for damage photos. |
-| `Storage__Azure__ContainerName` | Optional | Private blob container name (default in `appsettings.json`: `vehicle-damage`). |
-| `Storage__Azure__SasExpiryMinutes` | Optional | Lifetime of read SAS URLs in minutes (default `120`). |
-| `ASPNETCORE_ENVIRONMENT` | Container | Runtime environment (`Production` set by Docker image). |
-| `PORT` | Container | Runtime listening port consumed by the Docker entrypoint (defaults to `8080`). |
-
-CORS allows `FrontendUrl`, `https://motora.software`, and `https://www.motora.software`.
-
-### Frontend (Vercel environment variables)
-
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `VITE_API_URL` | Yes (production) | Public backend origin without `/api`, e.g. `https://<your-backend-host>`. Injected at build time. Contains no secrets. |
-
-Do not put server-side credentials in frontend environment variables; `VITE_*` values are exposed to browsers.
+The baseline is immutable once published; never edit it for new features. Each future schema change must be a new numbered update in `Database/Scripts/Updates/` with a matching entry in [`Database/Changelog.md`](Database/Changelog.md). See [`Database/README.md`](Database/README.md) for full setup steps, the existing-developer update workflow, version tracking, transaction/failure guidance, initial/reference data guidance, and contributor rules. The database folder contains no production data, credentials, or backup files.
 
 ## Docker
 
@@ -351,6 +454,7 @@ Pushing documentation-only changes does not trigger the Azure workflow.
 - Never commit database passwords, JWT signing keys, Brevo keys, SMTP passwords, Azure credentials, storage connection strings, or publish profiles.
 - Production secrets stay in Azure App Service application settings and GitHub Secrets.
 - The frontend only receives public build-time configuration (`VITE_API_URL`).
+- No user accounts, admin passwords, or production data are included in the repository or SQL scripts.
 
 ## Contributing
 
