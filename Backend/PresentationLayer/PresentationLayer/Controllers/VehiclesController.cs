@@ -112,7 +112,7 @@ public class VehiclesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehiclesManage)]
+    [Authorize(Policy = Permissions.VehiclesEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] VehicleUpdateDTO dto)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid vehicle id" });
@@ -195,7 +195,7 @@ public class VehiclesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehiclesManage)]
+    [Authorize(Policy = Permissions.VehiclesEdit)]
     public async Task<IActionResult> Deactivate(int id)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid vehicle id" });
@@ -214,7 +214,7 @@ public class VehiclesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehiclesManage)]
+    [Authorize(Policy = Permissions.VehiclesEdit)]
     public async Task<IActionResult> Activate(int id)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid vehicle id" });
@@ -313,7 +313,7 @@ public class VehiclesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehiclesManage)]
+    [Authorize(Policy = Permissions.VehiclesEdit)]
     public async Task<IActionResult> LinkCustomer([FromBody] BusinessLayer.DTOs.Vehicles.LinkCustomerDTO dto)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);

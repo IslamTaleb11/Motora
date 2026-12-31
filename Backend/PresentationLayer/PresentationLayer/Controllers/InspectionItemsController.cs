@@ -122,7 +122,7 @@ public sealed class InspectionItemsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.InspectionItemsManage)]
+    [Authorize(Policy = Permissions.InspectionItemsCreate)]
     public async Task<IActionResult> Create([FromBody] InspectionItemCreateDTO dto)
     {
         var (response, item) = await _service.CreateAsync(dto);
@@ -146,7 +146,7 @@ public sealed class InspectionItemsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.InspectionItemsManage)]
+    [Authorize(Policy = Permissions.InspectionItemsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] InspectionItemUpdateDTO dto)
     {
         var (response, item) = await _service.UpdateAsync(id, dto);
@@ -171,7 +171,7 @@ public sealed class InspectionItemsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.InspectionItemsManage)]
+    [Authorize(Policy = Permissions.InspectionItemsEdit)]
     public async Task<IActionResult> Activate(int id)
     {
         return await SetActivationAsync(id, true);
@@ -185,7 +185,7 @@ public sealed class InspectionItemsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.InspectionItemsManage)]
+    [Authorize(Policy = Permissions.InspectionItemsEdit)]
     public async Task<IActionResult> Deactivate(int id)
     {
         return await SetActivationAsync(id, false);

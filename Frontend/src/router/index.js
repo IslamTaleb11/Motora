@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { h } from 'vue'
 import RegisterView from '../views/RegisterView.vue'
 import LoginView from '../views/LoginView.vue'
 import ResetPasswordView from '../views/ResetPasswordView.vue'
@@ -7,6 +8,7 @@ import VerifyEmailView from '../views/VerifyEmailView.vue'
 import AboutView from '../views/AboutView.vue'
 import AccessDeniedView from '../views/AccessDeniedView.vue'
 import HomeView from '../views/HomeView.vue'
+import MechanicDashboardView from '../views/MechanicDashboardView.vue'
 import CustomersView from '../views/CustomersView.vue'
 import CustomerDetailsView from '../views/CustomerDetailsView.vue'
 import CustomerComplaintsView from '../views/CustomerComplaintsView.vue'
@@ -30,7 +32,7 @@ import MarketingLandingView from '../views/MarketingLandingView.vue'
 import GeneralSettingsView from '../views/GeneralSettingsView.vue'
 import { isAuthenticated } from '../api/auth.js'
 import { readTokenClaims } from '../composables/useCurrentUser.js'
-import { PERMISSIONS, hasPermission, resolveEffectivePermissions } from '../permissions.js'
+import { PERMISSIONS, hasPermission, hasRole, resolveEffectivePermissions } from '../permissions.js'
 import { isChunkLoadError, reloadOnceForChunkError } from '../utils/chunkReload.js'
 
 const auth = (permission) => ({
@@ -40,9 +42,15 @@ const auth = (permission) => ({
     : {}),
 })
 
+// Resolve from the current access token at render time so switching accounts
+// without a full reload cannot leave a cached dashboard from the previous role.
+const DashboardView = () =>
+  h(hasRole('Mechanic', { role: readTokenClaims()?.role }) ? MechanicDashboardView : HomeView)
+DashboardView.displayName = 'DashboardView'
+
 const routes = [
   { path: '/', name: 'landing', component: MarketingLandingView },
-  { path: '/dashboard', name: 'home', component: HomeView, meta: auth(PERMISSIONS.DashboardView) },
+  { path: '/dashboard', name: 'home', component: DashboardView, meta: auth(PERMISSIONS.DashboardView) },
   {
     path: '/register',
     name: 'register',
@@ -80,9 +88,9 @@ const routes = [
   { path: '/repair-orders', name: 'repair-orders', component: RepairOrdersView, meta: auth(PERMISSIONS.RepairOrdersView) },
   { path: '/repair-orders/:id/assign', name: 'repair-order-assignment', component: RepairOrderAssignmentView, meta: auth(PERMISSIONS.RepairOrdersView) },
   { path: '/repair-orders/:repairOrderId/amendments', name: 'repair-order-amendments', component: () => import('../views/RepairOrderAmendmentsView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsView) },
-  { path: '/repair-orders/:repairOrderId/amendment/add', name: 'repair-order-amendment-create', component: () => import('../views/RepairOrderAmendmentCreateView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsManage) },
-  { path: '/repair-orders/:repairOrderId/amendment/items', name: 'repair-order-amendment-items', component: () => import('../views/RepairOrderAmendmentItemsView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsManage) },
-  { path: '/repair-orders/:repairOrderId/amendment/:amendmentId/edit', name: 'repair-order-amendment-edit', component: () => import('../views/RepairOrderAmendmentItemsView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsManage) },
+  { path: '/repair-orders/:repairOrderId/amendment/add', name: 'repair-order-amendment-create', component: () => import('../views/RepairOrderAmendmentCreateView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsCreate) },
+  { path: '/repair-orders/:repairOrderId/amendment/items', name: 'repair-order-amendment-items', component: () => import('../views/RepairOrderAmendmentItemsView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsEdit) },
+  { path: '/repair-orders/:repairOrderId/amendment/:amendmentId/edit', name: 'repair-order-amendment-edit', component: () => import('../views/RepairOrderAmendmentItemsView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsEdit) },
   { path: '/repair-order-amendments/:id', name: 'repair-order-amendment-details', component: () => import('../views/RepairOrderAmendmentDetailsView.vue'), meta: auth(PERMISSIONS.RepairOrderAmendmentsView) },
   { path: '/appointments', name: 'appointments', component: AppointmentsView, meta: auth(PERMISSIONS.AppointmentsView) },
   { path: '/vehicle-check-ins', name: 'vehicle-check-ins', component: VehicleCheckInsView, meta: auth(PERMISSIONS.VehicleCheckInsView) },
@@ -91,7 +99,7 @@ const routes = [
   { path: '/inspection-items', name: 'inspection-items', component: InspectionItemsView, meta: auth(PERMISSIONS.InspectionItemsView) },
   { path: '/services', name: 'services', component: ServicesView, meta: auth(PERMISSIONS.ServicesView) },
   { path: '/parts/purchases', name: 'parts-purchases', component: () => import('../views/PartsPurchasesView.vue'), meta: auth(PERMISSIONS.PartsPurchasesView) },
-  { path: '/parts/purchases/new', name: 'parts-purchase-create', component: PartsPurchaseCreateView, meta: auth(PERMISSIONS.PartsPurchasesManage) },
+  { path: '/parts/purchases/new', name: 'parts-purchase-create', component: PartsPurchaseCreateView, meta: auth(PERMISSIONS.PartsPurchasesCreate) },
   { path: '/parts/stock-movements', name: 'stock-movements', component: () => import('../views/StockMovementsView.vue'), meta: auth(PERMISSIONS.StockMovementsView) },
   { path: '/parts/supplier-parts', name: 'supplier-parts', component: () => import('../views/SupplierPartsView.vue'), meta: auth(PERMISSIONS.SupplierPartsView) },
   { path: '/parts/categories', name: 'part-categories', component: PartCategoriesView, meta: auth(PERMISSIONS.PartCategoriesView) },
@@ -108,7 +116,7 @@ const routes = [
     component: GeneralSettingsView,
     meta: { ...auth(PERMISSIONS.SettingsView), title: 'Settings', icon: 'settings' },
   },
-  { path: '/profile', name: 'profile', component: () => import('../views/ProfileView.vue'), meta: { requiresAuth: true, title: 'My Profile', icon: 'manage_accounts' } },
+  { path: '/profile', name: 'profile', component: () => import('../views/ProfileView.vue'), meta: { ...auth(PERMISSIONS.AccountViewOwnProfile), title: 'My Profile', icon: 'manage_accounts' } },
   { path: '/documentation', name: 'documentation', component: () => import('../components/documentation/DocumentationLayout.vue') },
   { path: '/documentation/:category/:article', name: 'documentation-article', component: () => import('../components/documentation/DocumentationLayout.vue') },
   // Catch-all: redirect to the public landing page.
@@ -120,6 +128,14 @@ const router = createRouter({
   routes,
 })
 
+function defaultAuthenticatedRoute() {
+  const claims = readTokenClaims()
+  const context = { role: claims?.role, permissions: resolveEffectivePermissions(claims) }
+  if (hasPermission(PERMISSIONS.DashboardView, context)) return { name: 'home' }
+  if (hasPermission(PERMISSIONS.AccountViewOwnProfile, context)) return { name: 'profile' }
+  return { name: 'access-denied' }
+}
+
 // If already logged in, keep the user out of login/register;
 // otherwise let everyone through (home shows a signed-out state).
 router.beforeEach((to) => {
@@ -130,7 +146,7 @@ router.beforeEach((to) => {
     }
   }
   if (to.meta.guestOnly && isAuthenticated()) {
-    return { name: 'home' }
+    return defaultAuthenticatedRoute()
   }
   const requiresAuth = Boolean(to.meta.requiresAuth || to.meta.permissions?.length)
   if (requiresAuth && !isAuthenticated()) {

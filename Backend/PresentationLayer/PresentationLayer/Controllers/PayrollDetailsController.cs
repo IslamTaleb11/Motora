@@ -30,7 +30,7 @@ public sealed class PayrollDetailsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PayrollManage)]
+    [Authorize(Policy = Permissions.PayrollGenerate)]
     public async Task<IActionResult> CreatePayrollDetails([FromQuery] DateOnly periodStart)
     {
         if (periodStart == DateOnly.MinValue || periodStart.Day != 1)
@@ -99,7 +99,9 @@ public sealed class PayrollDetailsController : ControllerBase
             status,
             searchTerm,
             page,
-            pageSize);
+            pageSize,
+            GetOwnershipEmployeeId(),
+            AuthenticatedUserClaims.GetUserId(User));
         return response switch
         {
             PayrollDetailResponse.PayrollNotFound =>
@@ -146,7 +148,9 @@ public sealed class PayrollDetailsController : ControllerBase
             status,
             searchTerm,
             1,
-            100);
+            100,
+            GetOwnershipEmployeeId(),
+            AuthenticatedUserClaims.GetUserId(User));
 
         if (response == PayrollDetailResponse.PayrollNotFound)
             return NotFound(new { Message = "Payroll not found for the specified period start." });
@@ -161,7 +165,9 @@ public sealed class PayrollDetailsController : ControllerBase
                 status,
                 searchTerm,
                 page,
-                100);
+                100,
+                GetOwnershipEmployeeId(),
+                AuthenticatedUserClaims.GetUserId(User));
             allDetails.AddRange(pageResult.Details);
         }
 
@@ -205,7 +211,13 @@ public sealed class PayrollDetailsController : ControllerBase
             return BadRequest(ModelState);
         }
 
-        var statistics = await _service.GetPayrollStatisticsAsync(request.PeriodStart!.Value);
+        var statistics = await _service.GetPayrollStatisticsAsync(request.PeriodStart!.Value,
+            GetOwnershipEmployeeId(), AuthenticatedUserClaims.GetUserId(User));
         return Ok(statistics);
     }
+
+    private int? GetOwnershipEmployeeId() =>
+        User.IsInRole(nameof(RoleEnum.Mechanic))
+            ? AuthenticatedUserClaims.GetEmployeeId(User)
+            : null;
 }

@@ -21,10 +21,10 @@
         <p class="mt-0.5 text-body-lg text-secondary">Manage vehicle arrivals, record initial conditions, and track check-in status across shop bays.</p>
       </div>
       <div class="flex shrink-0 items-center gap-space-sm self-start sm:self-auto">
-        <button class="flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-60" :disabled="exportLoading" type="button" @click="exportCsv">
+        <button v-if="canExport" class="flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-60" :disabled="exportLoading" type="button" @click="exportCsv">
           <span class="material-symbols-outlined text-headline-md text-secondary" :class="{ 'animate-spin': exportLoading }">{{ exportLoading ? 'progress_activity' : 'file_download' }}</span>{{ exportLoading ? 'Exporting...' : 'Export CSV' }}
         </button>
-        <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container" type="button" @click="openCreate">
+        <button v-if="canCreate" class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container" type="button" @click="openCreate">
           <span class="material-symbols-outlined text-headline-md">add</span>+ New Check-In
         </button>
       </div>
@@ -143,7 +143,7 @@
               </td>
               <td class="px-space-md py-3 text-right last:pr-space-lg">
                 <div class="flex items-center justify-end gap-1">
-                  <button class="px-2 py-1 rounded bg-primary-fixed text-on-primary-fixed hover:bg-primary-fixed-dim font-label-sm text-label-sm" type="button" @click="openEdit(checkIn)">Edit</button>
+                  <button v-if="canEdit" class="px-2 py-1 rounded bg-primary-fixed text-on-primary-fixed hover:bg-primary-fixed-dim font-label-sm text-label-sm" type="button" @click="openEdit(checkIn)">Edit</button>
                   <button class="px-2 py-1 rounded bg-surface-container-high hover:bg-surface-container text-on-surface font-label-sm text-label-sm" type="button" @click="viewCheckIn(checkIn)">Details</button>
                 </div>
               </td>
@@ -186,7 +186,7 @@
 
     <!-- Create / Edit Check-In Modal -->
     <CheckInFormModal
-      :open="formOpen"
+      :open="formOpen && canManage"
       :check-in="editingCheckIn"
       @close="formOpen = false"
       @saved="handleSaved"
@@ -200,6 +200,8 @@ import { useRouter } from 'vue-router'
 import http from '../api/http.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatDateTime as formatConfiguredDateTime } from '../utils/dateTime.js'
 import { formatDistance as formatConfiguredDistance } from '../utils/format.js'
 import MetricCard from '../components/ui/MetricCard.vue'
@@ -207,6 +209,11 @@ import CheckInFormModal from '../components/checkins/CheckInFormModal.vue'
 
 const notice = ref('')
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canExport = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsExport))
+const canCreate = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
 const checkIns = ref([])
 const loadingCheckIns = ref(false)
 const checkInsError = ref('')
@@ -335,11 +342,13 @@ function resetFilters() {
 }
 
 function openCreate() {
+  if (!canManage.value) return
   editingCheckIn.value = null
   formOpen.value = true
 }
 
 function openEdit(checkIn) {
+  if (!canManage.value) return
   editingCheckIn.value = checkIn
   formOpen.value = true
 }
@@ -355,7 +364,7 @@ function viewCheckIn(checkIn) {
 }
 
 async function exportCsv() {
-  if (exportLoading.value) return
+  if (!canExport.value || exportLoading.value) return
   exportLoading.value = true
   try {
     const params = {}

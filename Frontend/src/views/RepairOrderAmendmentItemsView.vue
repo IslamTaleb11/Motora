@@ -40,10 +40,10 @@
       <div class="grid grid-cols-1 gap-space-lg xl:grid-cols-[minmax(0,1fr)_320px]">
         <section class="min-w-0 overflow-hidden rounded-xl border border-outline-variant/30 bg-surface-container-lowest shadow-sm" aria-label="Select amendment services and parts">
           <div class="flex border-b border-outline-variant/30 p-1.5">
-            <button class="flex-1 rounded-lg px-space-md py-2 text-label-md font-semibold transition-colors" :class="activeTab === 'services' ? 'bg-primary-container text-on-primary' : 'text-secondary hover:bg-surface-container-low'" type="button" @click="activeTab = 'services'">
+            <button v-if="canViewServices" class="flex-1 rounded-lg px-space-md py-2 text-label-md font-semibold transition-colors" :class="activeTab === 'services' ? 'bg-primary-container text-on-primary' : 'text-secondary hover:bg-surface-container-low'" type="button" @click="activeTab = 'services'">
               <span class="material-symbols-outlined mr-1 align-middle text-[18px]">build</span>Services
             </button>
-            <button class="flex-1 rounded-lg px-space-md py-2 text-label-md font-semibold transition-colors" :class="activeTab === 'parts' ? 'bg-primary-container text-on-primary' : 'text-secondary hover:bg-surface-container-low'" type="button" @click="activeTab = 'parts'">
+            <button v-if="canViewParts" class="flex-1 rounded-lg px-space-md py-2 text-label-md font-semibold transition-colors" :class="activeTab === 'parts' ? 'bg-primary-container text-on-primary' : 'text-secondary hover:bg-surface-container-low'" type="button" @click="activeTab = 'parts'">
               <span class="material-symbols-outlined mr-1 align-middle text-[18px]">inventory_2</span>Parts
             </button>
           </div>
@@ -158,7 +158,7 @@
 
           <p v-if="saveError" class="rounded-lg bg-error-container px-space-md py-space-sm text-body-sm text-on-error-container" role="alert">{{ saveError }}</p>
           <div class="flex flex-col gap-space-sm">
-            <button class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-space-md text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="saving || !selectedCount || !validQuantities" @click="saveAmendment">
+            <button class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-space-md text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="saving || !selectedCount || !validQuantities || !canManage" @click="saveAmendment">
               <span v-if="saving" class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
               <span v-else class="material-symbols-outlined text-[18px]">save</span>
               {{ saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Create Amendment' }}
@@ -179,17 +179,25 @@ import { getParts } from '../api/parts.js'
 import { getRepairOrderById } from '../api/repairOrders.js'
 import { getServices, searchServices } from '../api/services.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 import { normalizeRepairOrderAmendmentReason, RepairOrderAmendmentReason, repairOrderAmendmentReasonOptions } from '../enums/repairOrderAmendmentReason.js'
 
 const route = useRoute()
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canManage = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsManage))
+const canViewAmendments = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsView))
+const canViewRepairOrders = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
+const canViewServices = computed(() => hasPermission(PERMISSIONS.ServicesView))
+const canViewParts = computed(() => hasPermission(PERMISSIONS.PartsView))
 const pageSize = 10
 const loading = ref(true)
 const pageError = ref('')
 const saveError = ref('')
 const saving = ref(false)
-const activeTab = ref('services')
+const activeTab = ref(canViewServices.value ? 'services' : 'parts')
 const repairOrder = ref(null)
 const amendment = ref(null)
 const reason = ref(null)
@@ -317,10 +325,12 @@ async function loadPage() {
   loading.value = true
   pageError.value = ''
   try {
+    if (!canManage.value) throw new Error('You do not have permission to manage repair order amendments.')
     const id = Number(route.params.repairOrderId)
     if (!Number.isInteger(id) || id <= 0) throw new Error('The repair order ID is invalid.')
 
     if (isEditing.value) {
+      if (!canViewAmendments.value) throw new Error('You do not have permission to view this amendment.')
       amendment.value = await getRepairOrderAmendment(route.params.amendmentId)
       if (Number(field(amendment.value, 'RepairOrderId')) !== id) throw new Error('This amendment does not belong to the selected repair order.')
       if (normalizeOrderStatus(field(amendment.value, 'Status')) !== 'Approval Pending') {
@@ -352,9 +362,14 @@ async function loadPage() {
     }
 
     const navigationOrder = window.history.state?.repairOrder
-    const orderRecord = Number(navigationOrder?.id) === id
-      ? navigationOrder
-      : await getRepairOrderById(id)
+    let orderRecord
+    if (Number(navigationOrder?.id) === id) {
+      orderRecord = navigationOrder
+    } else if (canViewRepairOrders.value) {
+      orderRecord = await getRepairOrderById(id)
+    } else {
+      throw new Error('You do not have permission to view this repair order.')
+    }
     if (!orderRecord) throw new Error('Repair order not found.')
     repairOrder.value = orderRecord.number ? orderRecord : normalizeRepairOrder(orderRecord)
     if (repairOrder.value.status !== 'Accepted') throw new Error('The amendment is no longer editable because the repair order is not accepted.')
@@ -367,6 +382,14 @@ async function loadPage() {
 }
 
 async function loadServices(targetPage = servicePage.value) {
+  if (!canViewServices.value) {
+    serviceRequestVersion += 1
+    services.value = []
+    serviceCount.value = 0
+    serviceLoading.value = false
+    serviceError.value = 'You do not have permission to view services.'
+    return
+  }
   const version = ++serviceRequestVersion
   serviceLoading.value = true
   serviceError.value = ''
@@ -390,6 +413,14 @@ async function loadServices(targetPage = servicePage.value) {
 }
 
 async function loadParts(targetPage = partPage.value) {
+  if (!canViewParts.value) {
+    partRequestVersion += 1
+    parts.value = []
+    partCount.value = 0
+    partLoading.value = false
+    partError.value = 'You do not have permission to view parts.'
+    return
+  }
   const version = ++partRequestVersion
   partLoading.value = true
   partError.value = ''
@@ -450,6 +481,10 @@ function removeItem(kind, id) {
 }
 
 async function saveAmendment() {
+  if (!canManage.value) {
+    saveError.value = 'You do not have permission to manage repair order amendments.'
+    return
+  }
   saveError.value = ''
   const selectedReason = normalizeRepairOrderAmendmentReason(reason.value)
   if (selectedReason == null) {

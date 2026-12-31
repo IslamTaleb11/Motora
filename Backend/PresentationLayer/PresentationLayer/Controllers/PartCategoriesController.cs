@@ -90,7 +90,7 @@ public class PartCategoriesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartCategoriesManage)]
+    [Authorize(Policy = Permissions.PartCategoriesCreate)]
     public async Task<IActionResult> Create([FromBody] PartCategoryCreateDTO dto)
     {
         var (response, category) = await _service.CreateAsync(dto);
@@ -115,7 +115,7 @@ public class PartCategoriesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartCategoriesManage)]
+    [Authorize(Policy = Permissions.PartCategoriesEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] PartCategoryUpdateDTO dto)
     {
         var response = await _service.UpdateAsync(id, dto);
@@ -139,7 +139,7 @@ public class PartCategoriesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartCategoriesManage)]
+    [Authorize(Policy = Permissions.PartCategoriesDelete)]
     public async Task<IActionResult> Delete(int id)
     {
         var response = await _service.DeleteAsync(id);
@@ -160,7 +160,7 @@ public class PartCategoriesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartCategoriesManage)]
+    [Authorize(Policy = Permissions.PartCategoriesEdit)]
     public async Task<IActionResult> Restore(int id)
     {
         var response = await _service.RestoreAsync(id);

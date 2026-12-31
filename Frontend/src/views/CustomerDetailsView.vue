@@ -14,7 +14,7 @@
         :breadcrumbs="[{ label: 'Operations', to: '/dashboard' }, { label: 'Customers', to: '/customers' }, { label: 'Customer Profile' }]"
       >
         <template #actions>
-          <button class="motora-secondary-button" type="button" @click="openEditCustomerModal()">
+          <button v-if="canManageCustomers" class="motora-secondary-button" type="button" @click="openEditCustomerModal()">
             <span class="material-symbols-outlined text-[18px]">edit</span>Edit Customer
           </button>
         </template>
@@ -81,7 +81,7 @@
           <section class="space-y-space-md">
             <div class="flex items-center justify-between gap-space-sm">
               <h2 class="flex items-center gap-2 text-headline-sm font-semibold text-on-surface"><span class="material-symbols-outlined text-headline-md text-primary">garage</span>Associated Vehicles <span class="text-secondary">({{ vehicleCount }})</span></h2>
-              <button class="flex h-9 items-center gap-1 rounded bg-primary px-space-md text-label-lg font-medium text-on-primary transition-colors hover:bg-primary-container" type="button" @click="openVehicleModal()"><span class="material-symbols-outlined text-headline-md">add</span>Add Vehicle</button>
+              <button v-if="canManageCustomerVehicles" class="flex h-9 items-center gap-1 rounded bg-primary px-space-md text-label-lg font-medium text-on-primary transition-colors hover:bg-primary-container" type="button" @click="openVehicleModal()"><span class="material-symbols-outlined text-headline-md">add</span>Add Vehicle</button>
             </div>
             <div v-if="vehiclesLoading && !vehicles.length" class="rounded-lg bg-surface-container-low px-space-md py-space-lg text-body-sm text-secondary">Loading vehicles...</div>
             <div v-if="vehiclesLoading && vehicles.length" class="text-body-sm text-secondary" role="status">Updating vehicles...</div>
@@ -92,7 +92,7 @@
                   <div class="flex items-start gap-space-sm"><span class="material-symbols-outlined rounded bg-surface-container-low p-1.5 text-headline-md text-primary">directions_car</span><div><h3 class="text-headline-sm font-semibold text-on-surface">{{ vehicleName(vehicle) }}</h3><p class="text-body-sm text-secondary">{{ recordValue(vehicle, ['year', 'Year'], 'Year unavailable') }} · {{ vehicleTypeName(vehicle) }}<template v-if="vehicleFuelNames(vehicle).length"> · {{ vehicleFuelNames(vehicle).join(', ') }}</template></p></div></div>
                   <div class="flex shrink-0 items-center gap-1.5">
                     <span class="rounded bg-surface-container px-2 py-1 font-mono text-label-sm font-semibold text-on-surface">{{ recordValue(vehicle, ['plateNumber', 'PlateNumber', 'registrationNumber', 'RegistrationNumber'], 'No plate') }}</span>
-                    <button class="flex h-8 w-8 items-center justify-center rounded bg-surface-container text-secondary transition-colors hover:bg-surface-container-high hover:text-on-surface" type="button" :aria-label="`Edit ${vehicleName(vehicle)}`" title="Edit vehicle" @click="openVehicleEditModal(vehicle)"><span class="material-symbols-outlined text-headline-md">edit</span></button>
+                    <button v-if="canManageVehicles" class="flex h-8 w-8 items-center justify-center rounded bg-surface-container text-secondary transition-colors hover:bg-surface-container-high hover:text-on-surface" type="button" :aria-label="`Edit ${vehicleName(vehicle)}`" title="Edit vehicle" @click="openVehicleEditModal(vehicle)"><span class="material-symbols-outlined text-headline-md">edit</span></button>
                   </div>
                 </div>
                 <div class="grid grid-cols-2 gap-space-sm rounded-lg bg-surface-container-low p-space-sm">
@@ -155,7 +155,7 @@
         <div v-if="vehiclesError" class="flex items-center justify-between gap-space-sm rounded-lg bg-error-container px-space-md py-space-sm text-body-sm text-on-error-container"><span>{{ vehiclesError }}</span><button class="rounded bg-surface-container-lowest px-space-sm py-1 text-label-md" type="button" @click="loadVehicles">Retry</button></div>
         <div v-if="vehicles.length" class="grid grid-cols-1 gap-space-md md:grid-cols-2 xl:grid-cols-3" :aria-busy="vehiclesLoading">
           <article v-for="(vehicle, index) in vehicles" :key="recordValue(vehicle, ['id', 'Id', 'vehicleId', 'VehicleId', 'plateNumber', 'PlateNumber'], index)" class="rounded-lg bg-surface-container-lowest p-space-lg shadow-sm">
-          <div class="flex items-start justify-between gap-space-sm"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined rounded bg-surface-container-low p-2 text-headline-md text-primary">directions_car</span><div><h3 class="text-headline-sm font-semibold text-on-surface">{{ vehicleName(vehicle) }}</h3><p class="font-mono text-body-sm text-secondary">{{ recordValue(vehicle, ['plateNumber', 'PlateNumber', 'registrationNumber', 'RegistrationNumber']) }}</p></div></div><button class="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container text-secondary transition-colors hover:bg-surface-container-high hover:text-on-surface" type="button" :aria-label="`Edit ${vehicleName(vehicle)}`" title="Edit vehicle" @click="openVehicleEditModal(vehicle)"><span class="material-symbols-outlined text-headline-md">edit</span></button></div>
+          <div class="flex items-start justify-between gap-space-sm"><div class="flex items-center gap-space-sm"><span class="material-symbols-outlined rounded bg-surface-container-low p-2 text-headline-md text-primary">directions_car</span><div><h3 class="text-headline-sm font-semibold text-on-surface">{{ vehicleName(vehicle) }}</h3><p class="font-mono text-body-sm text-secondary">{{ recordValue(vehicle, ['plateNumber', 'PlateNumber', 'registrationNumber', 'RegistrationNumber']) }}</p></div></div><button v-if="canManageVehicles" class="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container text-secondary transition-colors hover:bg-surface-container-high hover:text-on-surface" type="button" :aria-label="`Edit ${vehicleName(vehicle)}`" title="Edit vehicle" @click="openVehicleEditModal(vehicle)"><span class="material-symbols-outlined text-headline-md">edit</span></button></div>
             <dl class="mt-space-md grid grid-cols-2 gap-space-sm text-body-sm"><div><dt class="text-label-sm uppercase text-secondary">Year</dt><dd>{{ recordValue(vehicle, ['year', 'Year']) }}</dd></div><div><dt class="text-label-sm uppercase text-secondary">Vehicle Type</dt><dd>{{ vehicleTypeName(vehicle) }}</dd></div><div><dt class="text-label-sm uppercase text-secondary">Fuel</dt><dd>{{ vehicleFuelNames(vehicle).join(', ') || 'Not recorded' }}</dd></div><div><dt class="text-label-sm uppercase text-secondary">Mileage</dt><dd>{{ formatConfiguredDistance(recordValue(vehicle, ['mileage', 'Mileage', 'odometer', 'Odometer'], null), undefined, 'Not recorded') }}</dd></div></dl>
           </article>
         </div>
@@ -223,7 +223,7 @@
         </div>
       </section>
 
-      <section v-else class="min-w-0 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
+      <section v-else-if="activeTab === 'payments' && canViewPayments" class="min-w-0 rounded-xl bg-surface-container-lowest p-space-lg shadow-sm">
         <div class="mb-space-md flex flex-wrap items-center justify-between gap-space-md">
           <div>
             <h2 class="flex items-center gap-2 text-headline-sm font-semibold text-on-surface"><span class="material-symbols-outlined text-headline-md text-primary">payments</span>Payment History</h2>
@@ -258,7 +258,7 @@
     </template>
 
     <Transition name="customer-panel">
-      <div v-if="isEditCustomerModalOpen" class="fixed inset-0 z-60 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="edit-customer-title">
+      <div v-if="isEditCustomerModalOpen && canManageCustomers" class="fixed inset-0 z-60 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="edit-customer-title">
         <button class="absolute inset-0 bg-inverse-surface/30 backdrop-blur-sm" aria-label="Close customer editor" type="button" @click="closeEditCustomerModal()"></button>
         <form class="customer-panel-body relative z-10 flex h-full w-full max-w-lg flex-col bg-surface-container-lowest shadow-2xl" @submit.prevent="saveCustomerChanges()">
           <div class="flex items-start justify-between gap-4 bg-surface-container-low p-space-xl">
@@ -333,7 +333,7 @@
       </div>
     </Transition>
 
-    <div v-if="isVehicleModalOpen" class="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" @click.self="closeVehicleModal()">
+    <div v-if="isVehicleModalOpen && canManageCustomerVehicles" class="fixed inset-0 z-50 flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" @click.self="closeVehicleModal()">
       <div class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-xl" @click.stop>
         <div class="flex items-center justify-between gap-space-md bg-surface-container-low px-space-xl py-space-lg">
           <div class="flex items-center gap-space-sm">
@@ -459,7 +459,7 @@
       </div>
     </div>
 
-    <div v-if="isVehicleConfirmModalOpen" class="fixed inset-0 z-[60] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" @click.self="cancelVehicleAssociation()">
+    <div v-if="isVehicleConfirmModalOpen && canManageCustomerVehicles" class="fixed inset-0 z-[60] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" @click.self="cancelVehicleAssociation()">
       <div class="w-full max-w-md rounded-xl bg-surface-container-lowest p-space-xl shadow-xl" @click.stop>
         <div class="mb-space-lg flex items-center gap-space-sm">
           <div class="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary"><span class="material-symbols-outlined text-headline-lg">help</span></div>
@@ -480,7 +480,7 @@
       </div>
     </div>
 
-    <div v-if="isVehicleEditModalOpen" class="fixed inset-0 z-70 flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="edit-vehicle-title" @click.self="closeVehicleEditModal()">
+    <div v-if="isVehicleEditModalOpen && canManageVehicles" class="fixed inset-0 z-70 flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="edit-vehicle-title" @click.self="closeVehicleEditModal()">
       <form class="flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-xl" @submit.prevent="saveVehicleEdits()" @click.stop>
         <div class="flex items-center justify-between gap-space-md bg-surface-container-low px-space-xl py-space-lg">
           <div class="flex items-center gap-space-sm">
@@ -562,6 +562,8 @@ import { getCustomerRepairOrders } from '../api/repairOrders.js'
 import { getCustomerPayments } from '../api/repairOrderPayments.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import PageHeader from '../components/ui/PageHeader.vue'
 import { formatDate as formatConfiguredDate, currentYearInTimeZone } from '../utils/dateTime.js'
 import {
@@ -572,6 +574,14 @@ import { useGeneralSettingsStore } from '../stores/generalSettings.js'
 
 const generalSettings = useGeneralSettingsStore()
 const route = useRoute()
+const { hasPermission } = useCurrentUser()
+const canManageCustomers = computed(() => hasPermission(PERMISSIONS.CustomersEdit))
+const canManageCustomerVehicles = computed(() => hasPermission(PERMISSIONS.CustomerVehiclesCreate))
+const canManageVehicles = computed(() => hasPermission(PERMISSIONS.VehiclesEdit))
+const canViewCustomerVehicles = computed(() => hasPermission(PERMISSIONS.CustomerVehiclesView))
+const canViewVehicles = computed(() => hasPermission(PERMISSIONS.VehiclesView))
+const canViewRepairOrders = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
+const canViewPayments = computed(() => hasPermission(PERMISSIONS.RepairOrderPaymentsView))
 const customer = ref(getNavigationCustomer())
 const loading = ref(!customer.value)
 const loadError = ref('')
@@ -714,9 +724,9 @@ const information = computed(() => [
 ])
 const tabs = computed(() => [
   { id: 'overview', label: 'Overview', count: null },
-  { id: 'vehicles', label: 'Vehicles', count: vehicleCount.value },
-  { id: 'repairs', label: 'Repair History', count: repairOrderTotalCount.value },
-  { id: 'payments', label: 'Payments', count: customerPaymentsLoaded.value ? customerPaymentTotalCount.value : null },
+  ...(canViewCustomerVehicles.value ? [{ id: 'vehicles', label: 'Vehicles', count: vehicleCount.value }] : []),
+  ...(canViewRepairOrders.value ? [{ id: 'repairs', label: 'Repair History', count: repairOrderTotalCount.value }] : []),
+  ...(canViewPayments.value ? [{ id: 'payments', label: 'Payments', count: customerPaymentsLoaded.value ? customerPaymentTotalCount.value : null }] : []),
 ])
 const repairStatusOptions = [
   { value: 1, label: 'Approval Pending' },
@@ -726,6 +736,7 @@ const repairStatusOptions = [
 ]
 
 function setActiveTab(tabId) {
+  if (!tabs.value.some((tab) => tab.id === tabId)) return
   activeTab.value = tabId
   if (tabId === 'overview' && (
     repairPage.value !== 1
@@ -830,6 +841,7 @@ function formatCustomerPaymentAmount(payment) {
 }
 
 function scheduleRepairOrderSearch() {
+  if (!canViewRepairOrders.value) return
   repairPage.value = 1
   repairRequestId += 1
   if (repairSearchTimeout) clearTimeout(repairSearchTimeout)
@@ -933,6 +945,14 @@ function responseRecords(data, keys) {
 }
 
 async function loadVehicleFormOptions() {
+  if (!canViewVehicles.value) {
+    vehicleCompanies.value = []
+    vehicleModels.value = []
+    fuelTypes.value = []
+    vehicleFormOptionsLoading.value = false
+    vehicleFormOptionsError.value = ''
+    return
+  }
   vehicleFormOptionsLoading.value = true
   vehicleFormOptionsError.value = ''
   vehicleCompanies.value = []
@@ -1034,6 +1054,7 @@ function populateVehicleEditForm(vehicle) {
 }
 
 async function openVehicleEditModal(vehicle) {
+  if (!canManageVehicles.value) return
   editingVehicle.value = vehicle
   isVehicleEditModalOpen.value = true
   vehicleFormOptionsError.value = ''
@@ -1054,7 +1075,7 @@ async function reloadVehicleEditOptions() {
 }
 
 async function loadVehicleEditOwners(vehicle = editingVehicle.value) {
-  if (!vehicle) return
+  if (!vehicle || !canViewVehicles.value) return
   const requestId = ++vehicleEditOwnersRequestId
   const vehicleId = Number(recordValue(vehicle, ['id', 'Id', 'vehicleId', 'VehicleId'], ''))
   vehicleEditOwnersLoading.value = true
@@ -1109,7 +1130,7 @@ function closeVehicleEditModal() {
 }
 
 async function saveVehicleEdits() {
-  if (isUpdatingVehicle.value) return
+  if (!canManageVehicles.value || isUpdatingVehicle.value) return
   const vehicle = editingVehicle.value
   if (!vehicle) return
 
@@ -1254,6 +1275,11 @@ function normalizeVehicleSearchResult(vehicle) {
 }
 
 async function searchVehicleRegistry() {
+  if (!canViewVehicles.value) {
+    vehicleSearchResults.value = []
+    vehicleSearchLoading.value = false
+    return
+  }
   const term = vehicleSearchQuery.value.trim()
   if (!term) {
     vehicleSearchResults.value = []
@@ -1296,6 +1322,7 @@ async function searchVehicleRegistry() {
 }
 
 function openVehicleModal() {
+  if (!canManageCustomerVehicles.value) return
   if (vehicleOpenTimeout.value) {
     clearTimeout(vehicleOpenTimeout.value)
   }
@@ -1309,7 +1336,7 @@ function openVehicleModal() {
 }
 
 function openEditCustomerModal() {
-  if (!customer.value) return
+  if (!canManageCustomers.value || !customer.value) return
   Object.assign(editCustomerForm, {
     firstName: recordValue(customer.value, ['firstName', 'FirstName'], ''),
     lastName: recordValue(customer.value, ['lastName', 'LastName'], ''),
@@ -1338,7 +1365,7 @@ function closeEditCustomerModal() {
 }
 
 async function saveCustomerChanges() {
-  if (!customer.value) return
+  if (!canManageCustomers.value || !customer.value) return
   if (isSavingCustomerChanges.value) return
 
   isSavingCustomerChanges.value = true
@@ -1421,6 +1448,7 @@ function dismissAssociationToast() {
 }
 
 function askAssociateVehicle(vehicle) {
+  if (!canManageCustomerVehicles.value) return
   selectedVehicleForAssociation.value = vehicle
   isVehicleConfirmModalOpen.value = true
 }
@@ -1433,6 +1461,7 @@ async function refreshCustomerVehicleData() {
 }
 
 async function associateVehicle() {
+  if (!canManageCustomerVehicles.value) return
   const vehicle = selectedVehicleForAssociation.value
   if (!vehicle) return
 
@@ -1467,7 +1496,7 @@ async function associateVehicle() {
 }
 
 async function submitNewVehicle() {
-  if (isCreatingVehicle.value) return
+  if (!canManageCustomerVehicles.value || isCreatingVehicle.value) return
 
   const company = vehicleCompanies.value.find((item) => String(vehicleRecordId(item, 'company')) === String(newVehicle.companyId))
   const modelOption = availableVehicleModels.value.find((item) => String(vehicleRecordId(item, 'model')) === String(newVehicle.modelId))
@@ -1531,6 +1560,13 @@ async function loadCustomer() {
 
 async function loadRepairOrders() {
   const currentRequest = ++repairRequestId
+  if (!canViewRepairOrders.value) {
+    repairOrders.value = []
+    repairOrderTotalCount.value = 0
+    repairOrdersError.value = ''
+    repairOrdersLoading.value = false
+    return
+  }
   const customerId = route.params.id
   const searchTerm = repairOrderSearchTerm.value
   if (repairDateRangeError.value) {
@@ -1587,6 +1623,14 @@ async function loadRepairOrders() {
 
 async function loadCustomerPayments() {
   const currentRequest = ++customerPaymentRequestId
+  if (!canViewPayments.value) {
+    customerPayments.value = []
+    customerPaymentTotalCount.value = 0
+    customerPaymentsError.value = ''
+    customerPaymentsLoading.value = false
+    customerPaymentsLoaded.value = false
+    return
+  }
   const customerId = Number(route.params.id)
   if (!Number.isSafeInteger(customerId) || customerId <= 0) {
     customerPaymentsError.value = 'A valid customer ID is required to load payment history.'
@@ -1641,6 +1685,12 @@ async function loadCustomerPayments() {
 
 async function loadVehicles() {
   const currentRequest = ++vehicleRequestId
+  if (!canViewCustomerVehicles.value) {
+    vehicles.value = []
+    vehiclesError.value = ''
+    vehiclesLoading.value = false
+    return
+  }
   const customerId = route.params.id
   vehiclesLoading.value = true
   vehiclesError.value = ''

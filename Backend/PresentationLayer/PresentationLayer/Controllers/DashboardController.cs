@@ -5,6 +5,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
+using PresentationLayer.Helpers;
+using Shared.Enums;
 
 namespace PresentationLayer.Controllers
 {
@@ -36,7 +38,12 @@ namespace PresentationLayer.Controllers
                 return BadRequest(ModelState);
             }
 
-            var result = await _service.GetDashboardSummaryAsync(request);
+            // Admin and Manager see the full workshop dashboard (V1 parity);
+            // only Mechanics are scoped to their own assignments.
+            var scopedEmployeeId = User.IsInRole(nameof(RoleEnum.Mechanic))
+                ? AuthenticatedUserClaims.GetEmployeeId(User)
+                : null;
+            var result = await _service.GetDashboardSummaryAsync(request, scopedEmployeeId);
             return Ok(result);
         }
 
@@ -56,7 +63,10 @@ namespace PresentationLayer.Controllers
                 return BadRequest(ModelState);
             }
 
-            var result = await _service.GetDashboardChartsActivityAsync(request);
+            var scopedEmployeeId = User.IsInRole(nameof(RoleEnum.Mechanic))
+                ? AuthenticatedUserClaims.GetEmployeeId(User)
+                : null;
+            var result = await _service.GetDashboardChartsActivityAsync(request, scopedEmployeeId);
             return Ok(result);
         }
     }

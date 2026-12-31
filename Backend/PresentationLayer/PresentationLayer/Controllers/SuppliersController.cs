@@ -119,7 +119,7 @@ public class SuppliersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SuppliersManage)]
+    [Authorize(Policy = Permissions.SuppliersCreate)]
     public async Task<IActionResult> Create([FromBody] SupplierCreateDTO dto)
     {
         var (response, supplier) = await _service.CreateAsync(dto);
@@ -142,7 +142,7 @@ public class SuppliersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SuppliersManage)]
+    [Authorize(Policy = Permissions.SuppliersEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] SupplierUpdateDTO dto)
     {
         var response = await _service.UpdateAsync(id, dto);
@@ -167,7 +167,7 @@ public class SuppliersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SuppliersManage)]
+    [Authorize(Policy = Permissions.SuppliersEdit)]
     public Task<IActionResult> Activate(int id) => SetActive(id, true);
 
     [HttpPatch("{id:int}/deactivate")]
@@ -178,7 +178,7 @@ public class SuppliersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SuppliersManage)]
+    [Authorize(Policy = Permissions.SuppliersEdit)]
     public Task<IActionResult> Deactivate(int id) => SetActive(id, false);
 
     private async Task<IActionResult> SetActive(int id, bool isActive)

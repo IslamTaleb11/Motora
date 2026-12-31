@@ -40,7 +40,7 @@ public sealed class GeneralSettingsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [Authorize(Policy = Permissions.SettingsManage)]
+    [Authorize(Policy = Permissions.SettingsWorkshop)]
     public async Task<IActionResult> CreateOrUpdate([FromBody] GeneralSettingsUpdateDTO request)
     {
         if (!ModelState.IsValid)
@@ -61,7 +61,7 @@ public sealed class GeneralSettingsController : ControllerBase
     [ProducesResponseType(typeof(GeneralSettingsDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
-    [Authorize(Policy = Permissions.SettingsDisplay)]
+    [Authorize(Policy = Permissions.SettingsView)]
     public async Task<IActionResult> GetDisplaySettings()
     {
         var result = await _service.GetGeneralSettingsAsync();

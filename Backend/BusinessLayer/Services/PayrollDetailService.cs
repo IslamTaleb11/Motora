@@ -1,6 +1,4 @@
-using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.Payrolls;
-using BusinessLayer.Exceptions;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Models;
 using DataAccessLayer.Repositories;
@@ -13,26 +11,16 @@ public sealed class PayrollDetailService
     private readonly PayrollDetailRepository _repository;
     private readonly PayrollService _payrollService;
     private readonly RepairOrderEmployeeEarningService _repairOrderEmployeeEarningService;
-    private readonly ICurrentUser _currentUser;
+    private readonly EmployeeService _employeeService;
 
-    public PayrollDetailService(PayrollDetailRepository repository, PayrollService payrollService, RepairOrderEmployeeEarningService repairOrderEmployeeEarningService, ICurrentUser currentUser)
+    public PayrollDetailService(PayrollDetailRepository repository, PayrollService payrollService,
+        RepairOrderEmployeeEarningService repairOrderEmployeeEarningService,
+        EmployeeService employeeService)
     {
         _repository = repository;
         _payrollService = payrollService;
         _repairOrderEmployeeEarningService = repairOrderEmployeeEarningService;
-        _currentUser = currentUser;
-    }
-
-    private bool IsMechanic => _currentUser.HasRole("Mechanic");
-
-    private int? MechanicScopeEmployeeId
-    {
-        get
-        {
-            if (!IsMechanic)
-                return null;
-            return _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-        }
+        _employeeService = employeeService;
     }
 
     private async Task<List<PayrollDetail>> GetPayrollDetailEmployees(int payrollId)
@@ -99,9 +87,9 @@ public sealed class PayrollDetailService
     public async Task<(bool Success, PayrollDetailResponse Response, PayrollDetailsResultModel Details)> GetPayrollDetailsAsync(
         DateOnly periodStart,
         PayrollDetailStatus? status,
-        string? searchTerm = null,
-        int page = 1,
-        int pageSize = 10)
+        string? searchTerm,
+        int page,
+        int pageSize, int? employeeId, int userId)
     {
         var payroll = await _payrollService.GetByPeriodStartAsync(periodStart);
         if (payroll == null)
@@ -115,7 +103,7 @@ public sealed class PayrollDetailService
             searchTerm ?? string.Empty,
             page,
             pageSize,
-            MechanicScopeEmployeeId);
+            employeeId);
         if (details.TotalCount == 0)
         {
             return (false, PayrollDetailResponse.NoEmployeeEarnings, details);
@@ -125,7 +113,8 @@ public sealed class PayrollDetailService
     }
 
 
-    public async Task<PayrollStatisticsDTO> GetPayrollStatisticsAsync(DateOnly periodStart)
+    public async Task<PayrollStatisticsDTO> GetPayrollStatisticsAsync(
+        DateOnly periodStart, int? employeeId, int userId)
     {
         var payroll = await _payrollService.GetByPeriodStartAsync(periodStart);
         if (payroll == null)
@@ -138,7 +127,9 @@ public sealed class PayrollDetailService
                 Remaining = 0
             };
         }
-        var statistics = await _repository.GetPayrollStatisticsAsync(payroll.Id, MechanicScopeEmployeeId);
+        var statistics = await _repository.GetPayrollStatisticsAsync(
+            payroll.Id,
+            employeeId);
 
         PayrollStatisticsDTO statisticsDTO = new PayrollStatisticsDTO
         {

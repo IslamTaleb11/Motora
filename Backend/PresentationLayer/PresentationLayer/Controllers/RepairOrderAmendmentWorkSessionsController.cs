@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Shared.Enums;
+using PresentationLayer.Helpers;
 
 namespace PresentationLayer.Controllers;
 
@@ -28,14 +29,17 @@ public sealed class RepairOrderAmendmentWorkSessionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.WorkSessionsManage)]
+    [Authorize(Policy = Permissions.WorkSessionsStart)]
     public async Task<IActionResult> Toggle([FromBody] RepairOrderAmendmentServiceEmployeeWorkSessionDTO request)
     {
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var employeeId = int.Parse(User.FindFirst("employee_id")!.Value);
-        var response = await _service.ToggleAsync(request, employeeId);
+        var employeeId = AuthenticatedUserClaims.GetEmployeeId(User);
+        if (!employeeId.HasValue)
+            return Unauthorized(new { Message = "Authenticated employee is required." });
+        var canManageAnySession = AuthenticatedUserClaims.HasPermission(User, Permissions.WorkSessionsManage);
+        var response = await _service.ToggleAsync(request, employeeId.Value, canManageAnySession);
 
         return response switch
         {
@@ -59,7 +63,10 @@ public sealed class RepairOrderAmendmentWorkSessionsController : ControllerBase
     [Authorize(Policy = Permissions.WorkSessionsView)]
     public async Task<IActionResult> Get(int assignmentId)
     {
-        var result = await _service.GetAsync(assignmentId);
+        var employeeId = User.IsInRole(nameof(RoleEnum.Mechanic))
+            ? AuthenticatedUserClaims.GetEmployeeId(User)
+            : null;
+        var result = await _service.GetAsync(assignmentId, employeeId);
         if (result.Response == RepairOrderAmendmentResponse.Success)
             return Ok(result.Sessions);
 

@@ -107,7 +107,7 @@ public class CustomersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomersManage)]
+    [Authorize(Policy = Permissions.CustomersCreate)]
     public async Task<IActionResult> Create([FromBody] BusinessLayer.DTOs.Customers.CustomerCreateDTO dto)
     {
         // DTO validation is handled by [ApiController]
@@ -132,7 +132,7 @@ public class CustomersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomersManage)]
+    [Authorize(Policy = Permissions.CustomersEdit)]
     public async Task<IActionResult> Update([FromBody] CustomerUpdateDTO dto)
     {
         // DTO validation is handled by [ApiController]

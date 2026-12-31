@@ -1,7 +1,5 @@
-using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.Common;
 using BusinessLayer.DTOs.RepairOrders;
-using BusinessLayer.Exceptions;
 using BusinessLayer.Storage;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Models;
@@ -20,11 +18,11 @@ public sealed class RepairOrderService
     private readonly StockReservationService _stockReservationService;
     private readonly VehicleRepairRepository _vehicleRepairRepository;
     private readonly GeneralSettingsService _generalSettingsService;
-    private readonly ICurrentUser _currentUser;
+    private readonly EmployeeService _employeeService;
 
     public RepairOrderService(RepairOrderRepository repo, PartService partService, IBlobStorage storage,
         StockReservationService stockReservationService, VehicleRepairRepository vehicleRepairRepository,
-        GeneralSettingsService generalSettingsService, ICurrentUser currentUser)
+        GeneralSettingsService generalSettingsService, EmployeeService employeeService)
     {
         _repo = repo;
         _partService = partService;
@@ -32,36 +30,7 @@ public sealed class RepairOrderService
         _stockReservationService = stockReservationService;
         _vehicleRepairRepository = vehicleRepairRepository;
         _generalSettingsService = generalSettingsService;
-        _currentUser = currentUser;
-    }
-
-    private bool IsMechanic => _currentUser.HasRole("Mechanic");
-
-    private int? MechanicScopeEmployeeId => IsMechanic ? _currentUser.EmployeeId : null;
-
-    private async Task EnsureCanAccessRepairOrderAsync(int repairOrderId)
-    {
-        if (!IsMechanic)
-            return;
-
-        var employeeId = _currentUser.EmployeeId
-            ?? throw new ForbiddenAccessException();
-        if (!await _repo.IsEmployeeAssignedToRepairOrderAsync(repairOrderId, employeeId))
-            throw new ForbiddenAccessException();
-    }
-
-    private async Task EnsureCanAccessServiceEmployeeAsync(int repairOrderServiceEmployeeId)
-    {
-        if (!IsMechanic)
-            return;
-
-        var employeeId = _currentUser.EmployeeId
-            ?? throw new ForbiddenAccessException();
-        var assignment = await _repo.GetRepairOrderServiceEmployee(repairOrderServiceEmployeeId);
-        if (assignment is null)
-            return;
-        if (assignment.EmployeeId != employeeId)
-            throw new ForbiddenAccessException();
+        _employeeService = employeeService;
     }
 
     public Task<bool> RepairOrderExistsAsync(int repairOrderId)
@@ -142,7 +111,7 @@ public sealed class RepairOrderService
         {
             PartId = part.PartId,
             Quantity = part.Quantity,
-            Status = StockReservationStatus.Pending,
+            Status = StockReservationStatus.Pending, 
             CreatedAt = DateTime.UtcNow
         }).ToList();
 
@@ -152,6 +121,7 @@ public sealed class RepairOrderService
 
     public async Task<RepairOrderResponse> UpdateAsync(int id, RepairOrderUpdateDTO request)
     {
+
         request.Parts = request.Parts.DistinctBy(part => part.PartId).ToList();
         request.Services = request.Services.DistinctBy(service => service.ServiceId).ToList();
 
@@ -242,20 +212,17 @@ public sealed class RepairOrderService
         return status == (byte)RepairOrderStatus.Cancelled;
     }
 
-    public Task<PagedResponseDTO<RepairOrderListDTO>> GetPagedAsync(RepairOrderQueryDTO query)
+    public Task<PagedResponseDTO<RepairOrderListDTO>> GetPagedAsync(
+        RepairOrderQueryDTO query, int? employeeId, int userId)
     {
-        return GetPagedAsync(query, null);
+        return GetPagedAsync(query, null, employeeId, userId);
     }
 
-    public async Task<RepairOrderStatisticsDTO> GetStatisticsAsync()
+    public async Task<RepairOrderStatisticsDTO> GetStatisticsAsync(
+        int? employeeId, int userId)
     {
-        int? scopedEmployeeId = null;
-        if (IsMechanic)
-        {
-            scopedEmployeeId = _currentUser.EmployeeId
-                ?? throw new ForbiddenAccessException();
-        }
-
+        var scopedEmployeeId = employeeId
+            ?? await _employeeService.GetEmployeeIdByUserIdAsync(userId);
         var statistics = await _repo.GetStatisticsAsync(scopedEmployeeId);
 
         return new RepairOrderStatisticsDTO
@@ -425,13 +392,14 @@ public sealed class RepairOrderService
         return (RepairOrderResponse.Success, assignments);
     }
 
-    public Task<PagedResponseDTO<RepairOrderListDTO>> SearchAsync(RepairOrderSearchQueryDTO query)
+    public Task<PagedResponseDTO<RepairOrderListDTO>> SearchAsync(
+        RepairOrderSearchQueryDTO query, int? employeeId, int userId)
     {
-        return GetPagedAsync(query, query.SearchTerm!.Trim());
+        return GetPagedAsync(query, query.SearchTerm!.Trim(), employeeId, userId);
     }
 
     private async Task<PagedResponseDTO<RepairOrderListDTO>> GetPagedAsync(
-        RepairOrderQueryDTO query, string? searchTerm)
+        RepairOrderQueryDTO query, string? searchTerm, int? employeeId, int userId)
     {
         var filter = new RepairOrderFilter
         {
@@ -440,12 +408,12 @@ public sealed class RepairOrderService
             EndDate = query.EndDate,
             MechanicId = query.MechanicId,
             CustomerId = query.CustomerId,
-            AssignedEmployeeId = MechanicScopeEmployeeId,
             SearchTerm = searchTerm
         };
 
-        if (IsMechanic && !filter.AssignedEmployeeId.HasValue)
-            throw new ForbiddenAccessException();
+        //if (!filter.AssignedEmployeeId.HasValue)
+        //    filter.AssignedEmployeeId = employeeId
+        //        ?? await _employeeService.GetEmployeeIdByUserIdAsync(userId);
 
         var (items, totalCount) = await _repo.GetPagedAsync(filter, query.PageNumber, query.PageSize);
         var data = new List<RepairOrderListDTO>();
@@ -546,7 +514,6 @@ public sealed class RepairOrderService
 
     public async Task<List<RepairOrderServiceWithEmployeesDTO>> GetRepairOrderServicesAsync(int repairOrderId)
     {
-         await EnsureCanAccessRepairOrderAsync(repairOrderId);
          var result = await _repo.GetRepairOrderServicesAsync(repairOrderId);
          
          var dtoResult = result.Select(s => new RepairOrderServiceWithEmployeesDTO
@@ -573,7 +540,6 @@ public sealed class RepairOrderService
     public async Task<RepairOrderServiceEmployeeDetailsDTO?> GetRepairOrderServiceDetailsAsync(
         int repairOrderServiceEmployeeId)
     {
-        await EnsureCanAccessServiceEmployeeAsync(repairOrderServiceEmployeeId);
         var result = await _repo.GetRepairOrderServiceDetailsAsync(repairOrderServiceEmployeeId);
         if (result is null)
         {
@@ -616,7 +582,6 @@ public sealed class RepairOrderService
             return null;
         }
 
-        await EnsureCanAccessServiceEmployeeAsync(id);
         return await _repo.GetRepairOrderServiceEmployeeWorkStatusAsync(id);
     }
 

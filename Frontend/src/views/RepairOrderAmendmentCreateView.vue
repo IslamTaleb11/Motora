@@ -72,7 +72,7 @@
 
         <footer class="mt-space-lg flex flex-col-reverse gap-space-sm border-t border-outline-variant/30 pt-space-md sm:flex-row sm:justify-between">
           <button class="h-10 rounded-lg px-space-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container" type="button" @click="router.push({ name: 'repair-orders' })">Back to Repair Orders</button>
-          <button class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="!reason">
+          <button class="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="!reason || !canManageAmendments">
             Continue to items<span class="material-symbols-outlined text-[18px]">arrow_forward</span>
           </button>
         </footer>
@@ -85,10 +85,15 @@
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { getRepairOrderById } from '../api/repairOrders.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { normalizeRepairOrderAmendmentReason, RepairOrderAmendmentReason, repairOrderAmendmentReasonOptions } from '../enums/repairOrderAmendmentReason.js'
 
 const route = useRoute()
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canViewRepairOrders = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
+const canManageAmendments = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsManage))
 const repairOrder = ref(null)
 const loading = ref(true)
 const error = ref('')
@@ -144,13 +149,19 @@ async function loadRepairOrder() {
   loading.value = true
   error.value = ''
   try {
+    if (!canManageAmendments.value) throw new Error('You do not have permission to create repair order amendments.')
     const repairOrderId = Number(route.params.repairOrderId)
     if (!Number.isInteger(repairOrderId) || repairOrderId <= 0) throw new Error('The repair order ID is invalid.')
 
     const navigationOrder = window.history.state?.repairOrder
-    const record = Number(navigationOrder?.id) === repairOrderId
-      ? navigationOrder
-      : await getRepairOrderById(repairOrderId)
+    let record
+    if (Number(navigationOrder?.id) === repairOrderId) {
+      record = navigationOrder
+    } else if (canViewRepairOrders.value) {
+      record = await getRepairOrderById(repairOrderId)
+    } else {
+      throw new Error('You do not have permission to view this repair order.')
+    }
     if (!record) throw new Error('Repair order not found.')
     repairOrder.value = record.number ? record : normalizeRepairOrder(record)
 
@@ -178,6 +189,10 @@ async function loadRepairOrder() {
 }
 
 function continueToItems() {
+  if (!canManageAmendments.value) {
+    error.value = 'You do not have permission to create repair order amendments.'
+    return
+  }
   const selectedReason = normalizeRepairOrderAmendmentReason(reason.value)
   if (selectedReason == null) {
     error.value = 'Select a reason for the amendment.'

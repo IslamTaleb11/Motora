@@ -14,6 +14,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-space-sm self-start sm:self-auto">
         <button
+          v-if="canExport"
           class="flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant/50 bg-surface-container-lowest px-space-md text-label-lg font-medium text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:opacity-50"
           type="button"
           :disabled="exportLoading"
@@ -23,6 +24,7 @@
           {{ exportLoading ? 'Exporting...' : 'Export CSV' }}
         </button>
         <RouterLink
+          v-if="canCreate"
           class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container"
           to="/parts/purchases/new"
         >
@@ -179,14 +181,14 @@
                     <span class="material-symbols-outlined text-[15px]">visibility</span>
                     <span>Details</span>
                   </button>
-                  <button v-if="purchase.status === 1" class="flex h-7 items-center gap-1 rounded bg-primary-container px-2 text-label-sm text-on-primary transition-colors hover:bg-primary disabled:opacity-50" type="button" :disabled="busyPurchaseId === purchase.id" title="Receive purchase" @click="openReceiveConfirmation(purchase)">
+                  <button v-if="canApprove && purchase.status === 1" class="flex h-7 items-center gap-1 rounded bg-primary-container px-2 text-label-sm text-on-primary transition-colors hover:bg-primary disabled:opacity-50" type="button" :disabled="busyPurchaseId === purchase.id" title="Receive purchase" @click="openReceiveConfirmation(purchase)">
                     <span class="material-symbols-outlined text-[15px]">move_to_inbox</span>
                     <span>{{ busyPurchaseId === purchase.id ? 'Saving...' : 'Receive' }}</span>
                   </button>
-                  <button v-if="purchase.status === 1" class="flex h-7 w-7 items-center justify-center rounded text-outline transition-colors hover:bg-error-container hover:text-error disabled:opacity-50" type="button" :disabled="busyPurchaseId === purchase.id" title="Cancel purchase" :aria-label="`Cancel purchase ${purchase.id}`" @click="openCancelConfirmation(purchase)">
+                  <button v-if="canCancel && purchase.status === 1" class="flex h-7 w-7 items-center justify-center rounded text-outline transition-colors hover:bg-error-container hover:text-error disabled:opacity-50" type="button" :disabled="busyPurchaseId === purchase.id" title="Cancel purchase" :aria-label="`Cancel purchase ${purchase.id}`" @click="openCancelConfirmation(purchase)">
                     <span class="material-symbols-outlined text-[16px]">cancel</span>
                   </button>
-                  <button v-if="purchase.status !== 3 && !(purchase.status === 2 && purchase.paymentStatus === 3)" class="flex h-7 w-7 items-center justify-center rounded text-outline transition-colors hover:bg-surface-container-high hover:text-primary disabled:opacity-50" type="button" :disabled="busyPurchaseId === purchase.id" title="Edit purchase" :aria-label="`Edit purchase ${purchase.id}`" @click="openEdit(purchase)">
+                  <button v-if="canEdit && purchase.status !== 3 && !(purchase.status === 2 && purchase.paymentStatus === 3)" class="flex h-7 w-7 items-center justify-center rounded text-outline transition-colors hover:bg-surface-container-high hover:text-primary disabled:opacity-50" type="button" :disabled="busyPurchaseId === purchase.id" title="Edit purchase" :aria-label="`Edit purchase ${purchase.id}`" @click="openEdit(purchase)">
                     <span class="material-symbols-outlined text-[16px]">edit</span>
                   </button>
                 </div>
@@ -202,7 +204,7 @@
         </div>
         <p class="text-headline-sm text-on-surface">{{ hasFilters ? 'No purchases match these filters' : 'No purchases yet' }}</p>
         <p class="mt-1 max-w-md text-body-sm text-on-surface-variant">Purchases created from the new purchase form will appear here.</p>
-        <RouterLink v-if="!hasFilters" class="mt-space-md flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary transition-colors hover:bg-primary" to="/parts/purchases/new">
+        <RouterLink v-if="!hasFilters && canCreate" class="mt-space-md flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary transition-colors hover:bg-primary" to="/parts/purchases/new">
           <span class="material-symbols-outlined text-[18px]">add</span>
           Create purchase
         </RouterLink>
@@ -249,7 +251,7 @@
       <p>Pending purchases can be received or cancelled. Receiving a pending purchase adds its quantities to inventory. Received purchases marked Paid and cancelled purchases cannot be edited.</p>
     </div>
 
-    <div v-if="receiveModalOpen" class="fixed inset-0 z-[70] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="closeReceiveConfirmation">
+    <div v-if="receiveModalOpen && canApprove" class="fixed inset-0 z-[70] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="closeReceiveConfirmation">
       <section class="w-full max-w-md overflow-hidden rounded-2xl bg-surface-container-lowest shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="receive-purchase-title" aria-describedby="receive-purchase-description">
         <div class="flex flex-col items-center px-space-xl pb-space-lg pt-space-xl text-center">
           <div class="mb-space-md flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-fixed text-primary-container">
@@ -293,7 +295,7 @@
       </section>
     </div>
 
-    <div v-if="cancelModalOpen" class="fixed inset-0 z-[70] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="closeCancelConfirmation">
+    <div v-if="cancelModalOpen && canCancel" class="fixed inset-0 z-[70] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="closeCancelConfirmation">
       <section class="w-full max-w-md overflow-hidden rounded-2xl bg-surface-container-lowest shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="cancel-purchase-title" aria-describedby="cancel-purchase-description">
         <div class="flex flex-col items-center px-space-xl pb-space-lg pt-space-xl text-center">
           <div class="mb-space-md flex h-14 w-14 items-center justify-center rounded-2xl bg-error-container text-error">
@@ -445,7 +447,7 @@
       </section>
     </div>
 
-    <div v-if="editOpen" class="fixed inset-0 z-[70] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="closeEdit">
+    <div v-if="editOpen && canEdit" class="fixed inset-0 z-[70] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="closeEdit">
       <form class="w-full max-w-xl rounded-xl bg-surface-container-lowest shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="edit-purchase-title" @submit.prevent="saveEdit">
         <header class="flex items-start justify-between gap-space-md border-b border-outline-variant/30 px-space-lg py-space-md">
           <div><p class="text-label-sm font-semibold uppercase tracking-wide text-outline">Purchase details</p><h2 id="edit-purchase-title" class="mt-1 text-headline-lg font-semibold text-on-surface">Edit {{ editForm.id ? displayPurchaseNumber(editForm) : 'purchase' }}</h2></div>
@@ -500,10 +502,20 @@ import {
 } from '../api/partsPurchases.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 import { formatDate as formatConfiguredDate } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.PartsPurchasesCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.PartsPurchasesEdit))
+const canApprove = computed(() => hasPermission(PERMISSIONS.PartsPurchasesApprove))
+const canCancel = computed(() => hasPermission(PERMISSIONS.PartsPurchasesDelete))
+const canManage = computed(() => canCreate.value || canEdit.value || canApprove.value || canCancel.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.PartsPurchasesExport))
+const canViewSuppliers = computed(() => hasPermission(PERMISSIONS.SuppliersView))
 const purchases = ref([])
 const suppliers = ref([])
 const loading = ref(false)
@@ -666,6 +678,7 @@ async function loadStatistics() {
 }
 
 async function loadSuppliers() {
+  if (!canViewSuppliers.value) return
   try {
     const pageSize = 100
     const first = await getActiveSuppliers({ pageNumber: 1, pageSize })
@@ -802,6 +815,7 @@ function closeDetails() {
 }
 
 async function openEdit(purchase) {
+  if (!canEdit.value) return
   editError.value = ''
   try {
     const record = normalizeDetail(await getPartsPurchase(purchase.id))
@@ -826,7 +840,7 @@ function closeEdit() {
 }
 
 async function saveEdit() {
-  if (editSaving.value || !editForm.id) return
+  if (!canEdit.value || editSaving.value || !editForm.id) return
   editSaving.value = true
   editError.value = ''
   try {
@@ -847,6 +861,7 @@ async function saveEdit() {
 }
 
 function openReceiveConfirmation(purchase) {
+  if (!canApprove.value) return
   receiveTarget.value = purchase
   receiveError.value = ''
   receiveModalOpen.value = true
@@ -860,6 +875,7 @@ function closeReceiveConfirmation() {
 }
 
 async function receivePurchase() {
+  if (!canApprove.value) return
   const purchase = receiveTarget.value
   if (!purchase || busyPurchaseId.value) return
   busyPurchaseId.value = purchase.id
@@ -878,6 +894,7 @@ async function receivePurchase() {
 }
 
 function openCancelConfirmation(purchase) {
+  if (!canCancel.value) return
   cancelTarget.value = purchase
   cancelError.value = ''
   cancelModalOpen.value = true
@@ -891,6 +908,7 @@ function closeCancelConfirmation() {
 }
 
 async function cancelPurchase() {
+  if (!canCancel.value) return
   const purchase = cancelTarget.value
   if (!purchase || busyPurchaseId.value) return
   busyPurchaseId.value = purchase.id
@@ -929,7 +947,7 @@ watch(pageSize, () => {
 })
 
 async function exportPurchases() {
-  if (exportLoading.value) return
+  if (!canExport.value || exportLoading.value) return
   exportLoading.value = true
   try {
     await downloadCsv('/parts-purchases/export/csv', csvFileName('parts-purchases'))

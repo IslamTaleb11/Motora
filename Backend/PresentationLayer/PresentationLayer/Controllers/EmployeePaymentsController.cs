@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Shared.Enums;
+using PresentationLayer.Helpers;
 
 namespace PresentationLayer.Controllers
 {
@@ -30,7 +31,7 @@ namespace PresentationLayer.Controllers
         [ProducesResponseType(StatusCodes.Status409Conflict)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [Authorize(Policy = Permissions.EmployeePaymentsManage)]
+        [Authorize(Policy = Permissions.EmployeePaymentsRecord)]
         public async Task<IActionResult> CreatePayment([FromBody] AddNewEmployeePaymentDTO request)
         {
             if (!ModelState.IsValid)
@@ -38,10 +39,14 @@ namespace PresentationLayer.Controllers
                 return BadRequest(ModelState);
             }
 
-            int employeeId = int.Parse(User.FindFirst("employee_id")!.Value);
+            var authenticatedEmployeeId = AuthenticatedUserClaims.GetEmployeeId(User);
+            if (!authenticatedEmployeeId.HasValue)
+            {
+                return Unauthorized(new { Message = "Authenticated employee is required." });
+            }
 
             var (_, response) = await _employeePaymentService.CreateEmployeePayment(request.PayrollDetailId, request.EmployeeId, request.PaymentMethodId,
-                employeeId, request.Notes);
+                authenticatedEmployeeId.Value, request.Notes);
 
             return response switch
             {

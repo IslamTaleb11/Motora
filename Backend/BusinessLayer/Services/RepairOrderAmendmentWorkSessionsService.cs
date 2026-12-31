@@ -1,6 +1,4 @@
-using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.RepairOrderAmendments;
-using BusinessLayer.Exceptions;
 using DataAccessLayer.Repositories;
 using Shared.Enums;
 
@@ -12,45 +10,30 @@ public sealed class RepairOrderAmendmentWorkSessionsService
     private readonly RepairOrderAmendmentServiceEmployeeWorkSessionsRepository _sessionRepository;
     private readonly VehicleRepairRepository _vehicleRepairRepository;
     private readonly GeneralSettingsService _generalSettingsService;
-    private readonly ICurrentUser _currentUser;
 
     public RepairOrderAmendmentWorkSessionsService(
         RepairOrderAmendmentRepository amendmentRepository,
         RepairOrderAmendmentServiceEmployeeWorkSessionsRepository sessionRepository,
         VehicleRepairRepository vehicleRepairRepository,
-        GeneralSettingsService generalSettingsService,
-        ICurrentUser currentUser)
+        GeneralSettingsService generalSettingsService)
     {
         _amendmentRepository = amendmentRepository;
         _sessionRepository = sessionRepository;
         _vehicleRepairRepository = vehicleRepairRepository;
         _generalSettingsService = generalSettingsService;
-        _currentUser = currentUser;
-    }
-
-    private bool IsMechanic => _currentUser.HasRole("Mechanic");
-
-    private void EnsureAssignmentOwnership(int assignmentEmployeeId)
-    {
-        if (!IsMechanic)
-            return;
-        var employeeId = _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-        if (assignmentEmployeeId != employeeId)
-            throw new ForbiddenAccessException();
     }
 
     public async Task<RepairOrderAmendmentResponse> ToggleAsync(
         RepairOrderAmendmentServiceEmployeeWorkSessionDTO request,
-        int employeeId)
+        int employeeId,
+        bool canManageAnySession = false)
     {
         if (!Enum.IsDefined(request.WorkStatus))
             return RepairOrderAmendmentResponse.InvalidStatus;
 
         var assignment = await _amendmentRepository.GetAssignmentAsync(request.AmendmentServiceEmployeeId);
-        if (assignment is null)
+        if (assignment is null || (!canManageAnySession && assignment.EmployeeId != employeeId))
             return RepairOrderAmendmentResponse.AssignmentNotFound;
-
-        EnsureAssignmentOwnership(assignment.EmployeeId);
 
         if (await _vehicleRepairRepository.IsCompletedAsync(assignment.AmendmentService.Amendment.RepairOrderId))
             return RepairOrderAmendmentResponse.VehicleRepairCompleted;
@@ -79,13 +62,11 @@ public sealed class RepairOrderAmendmentWorkSessionsService
         }
     }
 
-    public async Task<(RepairOrderAmendmentResponse Response, List<RepairOrderAmendmentServiceEmployeeWorkSessionReadDTO> Sessions)> GetAsync(int assignmentId)
+    public async Task<(RepairOrderAmendmentResponse Response, List<RepairOrderAmendmentServiceEmployeeWorkSessionReadDTO> Sessions)> GetAsync(int assignmentId, int? employeeId = null)
     {
         var assignment = await _amendmentRepository.GetAssignmentAsync(assignmentId);
-        if (assignment is null)
+        if (assignment is null || (employeeId.HasValue && assignment.EmployeeId != employeeId.Value))
             return (RepairOrderAmendmentResponse.AssignmentNotFound, new());
-
-        EnsureAssignmentOwnership(assignment.EmployeeId);
 
         var sessions = await _sessionRepository.GetByAssignmentAsync(assignmentId);
         var now = DateTime.UtcNow;

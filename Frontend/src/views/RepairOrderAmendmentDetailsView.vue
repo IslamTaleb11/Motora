@@ -10,17 +10,17 @@
         <h1 class="text-2xl font-semibold tracking-tight text-on-surface sm:text-headline-lg">Repair Order Amendment</h1>
         <p class="mt-1 text-body-md text-secondary">Amendment details, included items, and approval status.</p>
       </div>
-      <div v-if="amendment" class="flex flex-wrap gap-space-sm">
-        <button v-if="amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-low px-space-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-high" type="button" @click="editAmendment">
+      <div v-if="amendment && (canManage || canStatus)" class="flex flex-wrap gap-space-sm">
+        <button v-if="canManage && amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-low px-space-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-high" type="button" @click="editAmendment">
           <span class="material-symbols-outlined text-[18px]">edit</span>Edit amendment
         </button>
-        <button v-if="amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-tertiary px-space-md text-label-md font-semibold text-on-tertiary transition-colors hover:opacity-90 disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestStatusChange(2)">
+        <button v-if="canStatus && amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-tertiary px-space-md text-label-md font-semibold text-on-tertiary transition-colors hover:opacity-90 disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestStatusChange(2)">
           <span class="material-symbols-outlined text-[18px]">check_circle</span>Accept
         </button>
-        <button v-if="amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-error-container px-space-md text-label-md font-semibold text-on-error-container transition-colors hover:opacity-90 disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestStatusChange(3)">
+        <button v-if="canStatus && amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-error-container px-space-md text-label-md font-semibold text-on-error-container transition-colors hover:opacity-90 disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestStatusChange(3)">
           <span class="material-symbols-outlined text-[18px]">block</span>Reject
         </button>
-        <button v-if="amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-high px-space-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestStatusChange(4)">
+        <button v-if="canStatus && amendment.status === 'Approval Pending'" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-high px-space-md text-label-md font-semibold text-on-surface transition-colors hover:bg-surface-container-highest disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestStatusChange(4)">
           <span class="material-symbols-outlined text-[18px]">cancel</span>Cancel
         </button>
       </div>
@@ -119,7 +119,7 @@
             </ScrollableTable>
           </section>
 
-          <section v-if="amendment.status === 'Accepted' && amendment.services.length" id="amendment-employee-assignment" class="scroll-mt-24 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-space-md shadow-sm sm:p-space-lg" aria-labelledby="amendment-assignments-title">
+          <section v-if="amendment.status === 'Accepted' && amendment.services.length && canAssign && canViewEmployees" id="amendment-employee-assignment" class="scroll-mt-24 rounded-xl border border-outline-variant/30 bg-surface-container-lowest p-space-md shadow-sm sm:p-space-lg" aria-labelledby="amendment-assignments-title">
             <header class="mb-space-md">
               <div class="flex items-center gap-2">
                 <span class="material-symbols-outlined text-primary">group_add</span>
@@ -226,7 +226,7 @@
       </div>
     </template>
 
-    <div v-if="pendingStatusChange" class="fixed inset-0 z-[120] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-labelledby="amendment-status-confirm-title" @click.self="pendingStatusChange = null" @keydown.esc.stop.prevent="pendingStatusChange = null">
+    <div v-if="pendingStatusChange && canStatus" class="fixed inset-0 z-[120] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm" role="alertdialog" aria-modal="true" aria-labelledby="amendment-status-confirm-title" @click.self="pendingStatusChange = null" @keydown.esc.stop.prevent="pendingStatusChange = null">
       <section class="w-full max-w-md rounded-xl bg-surface-container-lowest p-space-lg shadow-2xl">
         <div class="mb-space-md flex h-11 w-11 items-center justify-center rounded-full" :class="pendingStatusChange.status === 2 ? 'bg-tertiary-fixed text-tertiary' : 'bg-error-container text-on-error-container'">
           <span class="material-symbols-outlined">{{ pendingStatusChange.status === 2 ? 'check_circle' : 'warning' }}</span>
@@ -251,12 +251,20 @@ import { createRepairOrderAmendmentAssignments, getRepairOrderAmendment, updateR
 import { getEmployees } from '../api/employees.js'
 import { getRepairOrderById } from '../api/repairOrders.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { repairOrderAmendmentReasonLabel } from '../enums/repairOrderAmendmentReason.js'
 import { formatDateTime as formatConfiguredDateTime } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 
 const route = useRoute()
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canManage = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsManage))
+const canStatus = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsStatus))
+const canAssign = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsAssign))
+const canViewEmployees = computed(() => hasPermission(PERMISSIONS.EmployeesView))
+const canViewRepairOrders = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
 const loading = ref(true)
 const error = ref('')
 const statusError = ref('')
@@ -337,6 +345,12 @@ function createAssignmentDraft() {
 }
 
 async function loadActiveEmployees() {
+  if (!canAssign.value || !canViewEmployees.value) {
+    activeEmployees.value = []
+    employeesError.value = ''
+    employeesLoading.value = false
+    return
+  }
   employeesLoading.value = true
   employeesError.value = ''
   try {
@@ -374,6 +388,7 @@ async function loadActiveEmployees() {
 }
 
 function addAssignmentDraft(service) {
+  if (!canAssign.value) return
   if (!assignmentDrafts.value[service.id]) assignmentDrafts.value[service.id] = []
   assignmentDrafts.value[service.id].push(createAssignmentDraft())
 }
@@ -437,7 +452,7 @@ const hasValidAssignments = computed(() => {
 })
 
 async function submitAssignments() {
-  if (!amendment.value || savingAssignments.value || !hasValidAssignments.value) return
+  if (!canAssign.value || !amendment.value || savingAssignments.value || !hasValidAssignments.value) return
   const payload = []
   const submittedDrafts = []
   for (const service of amendment.value.services) {
@@ -527,11 +542,13 @@ async function loadDetails() {
     const navigationOrder = window.history.state?.repairOrder
     const order = Number(navigationOrder?.id) === amendment.value.repairOrderId
       ? navigationOrder
-      : await getRepairOrderById(amendment.value.repairOrderId)
+      : canViewRepairOrders.value
+        ? await getRepairOrderById(amendment.value.repairOrderId)
+        : null
     repairOrder.value = order ? order.number ? order : normalizeOrder(order) : null
     activeEmployees.value = []
     employeesError.value = ''
-    if (amendment.value.status === 'Accepted') await loadActiveEmployees()
+    if (amendment.value.status === 'Accepted' && canAssign.value && canViewEmployees.value) await loadActiveEmployees()
   } catch (requestError) {
     error.value = `Unable to load amendment: ${errorMessage(requestError)}`
   } finally {
@@ -540,7 +557,7 @@ async function loadDetails() {
 }
 
 function editAmendment() {
-  if (amendment.value?.status !== 'Approval Pending') return
+  if (!canManage.value || amendment.value?.status !== 'Approval Pending') return
   router.push({
     name: 'repair-order-amendment-edit',
     params: { repairOrderId: amendment.value.repairOrderId, amendmentId: amendment.value.id },
@@ -548,13 +565,13 @@ function editAmendment() {
 }
 
 function requestStatusChange(status) {
-  if (amendment.value?.status !== 'Approval Pending' || savingStatus.value) return
+  if (!canStatus.value || amendment.value?.status !== 'Approval Pending' || savingStatus.value) return
   const labels = { 2: 'Accept', 3: 'Reject', 4: 'Cancel' }
   pendingStatusChange.value = { status, label: labels[status] }
 }
 
 async function confirmStatusChange() {
-  if (!pendingStatusChange.value || !amendment.value || savingStatus.value) return
+  if (!canStatus.value || !pendingStatusChange.value || !amendment.value || savingStatus.value) return
   savingStatus.value = true
   statusError.value = ''
   try {

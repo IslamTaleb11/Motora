@@ -19,10 +19,10 @@
         <p class="mt-1 text-body-lg text-secondary">Manage and track standard customer complaint templates for intake and diagnostic tagging.</p>
       </div>
       <div class="flex shrink-0 items-center gap-space-sm">
-        <button class="flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-space-md text-label-lg font-medium text-on-surface shadow-sm transition-colors hover:bg-surface-container disabled:cursor-not-allowed disabled:opacity-60" :disabled="exportLoading" type="button" @click="exportCsv">
+        <button v-if="canExport" class="flex h-9 items-center gap-1.5 rounded-lg border border-outline-variant/60 bg-surface-container-lowest px-space-md text-label-lg font-medium text-on-surface shadow-sm transition-colors hover:bg-surface-container disabled:cursor-not-allowed disabled:opacity-60" :disabled="exportLoading" type="button" @click="exportCsv">
           <span class="material-symbols-outlined text-headline-md text-secondary" :class="{ 'animate-spin': exportLoading }">{{ exportLoading ? 'progress_activity' : 'download' }}</span>{{ exportLoading ? 'Exporting...' : 'Export CSV' }}
         </button>
-        <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container" type="button" @click="openCreate">
+        <button v-if="canCreate" class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container" type="button" @click="openCreate">
           <span class="material-symbols-outlined text-headline-md">add</span>Add Complaint
         </button>
       </div>
@@ -92,7 +92,7 @@
               <th class="w-72 px-space-lg py-3 font-semibold">Complaint Name</th>
               <th class="px-space-lg py-3 font-semibold">Description</th>
               <th class="w-32 px-space-lg py-3 font-semibold">Status</th>
-              <th class="w-24 px-space-lg py-3 text-right font-semibold">Actions</th>
+              <th v-if="canManage" class="w-24 px-space-lg py-3 text-right font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-outline-variant/20 text-body-sm text-on-surface">
@@ -110,7 +110,7 @@
                   <span class="h-1.5 w-1.5 rounded-full" :class="complaint.active ? 'bg-tertiary' : 'bg-secondary'"></span>{{ complaint.active ? 'Active' : 'Inactive' }}
                 </span>
               </td>
-              <td class="whitespace-nowrap px-space-lg py-3.5 text-right">
+              <td v-if="canManage" class="whitespace-nowrap px-space-lg py-3.5 text-right">
                 <div class="flex items-center justify-end gap-1">
                   <button class="rounded-lg p-1.5 text-secondary transition-colors hover:bg-surface-container hover:text-primary" type="button" :aria-label="`Edit ${complaint.name}`" title="Edit Complaint" @click="openEdit(complaint)"><span class="material-symbols-outlined text-headline-md">edit</span></button>
                   <button v-if="complaint.active" class="rounded-lg p-1.5 text-secondary transition-colors hover:bg-error-container/40 hover:text-error" type="button" :aria-label="`Deactivate ${complaint.name}`" title="Deactivate Complaint" @click="openDeactivate(complaint)"><span class="material-symbols-outlined text-headline-md">block</span></button>
@@ -147,7 +147,7 @@
       </div>
     </div>
 
-    <div v-if="formModalOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="complaint-modal-title" @click.self="closeForm">
+    <div v-if="formModalOpen && canManage" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="complaint-modal-title" @click.self="closeForm">
       <section class="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest shadow-xl">
         <header class="flex items-center justify-between gap-space-md border-b border-outline-variant/30 px-space-lg py-space-md">
           <div><h2 id="complaint-modal-title" class="text-headline-md font-semibold text-on-surface">{{ editingId ? 'Edit Complaint' : 'Add Complaint' }}</h2><p class="mt-0.5 text-body-sm text-secondary">Create a standard complaint catalog item for repair order intake.</p></div>
@@ -169,7 +169,7 @@
       </section>
     </div>
 
-    <div v-if="complaintToDeactivate" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="deactivate-title" @click.self="closeDeactivate">
+    <div v-if="complaintToDeactivate && canEdit" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="deactivate-title" @click.self="closeDeactivate">
       <section class="w-full max-w-md rounded-xl border border-outline-variant/50 bg-surface-container-lowest p-space-lg shadow-xl">
         <div class="flex items-start gap-space-md">
           <span class="material-symbols-outlined flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-error-container text-error">warning</span>
@@ -190,7 +190,14 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import http from '../api/http.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.CustomerComplaintsCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.CustomerComplaintsEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.CustomerComplaintsExport))
 const complaints = ref([])
 const search = ref('')
 const searchInput = ref(null)
@@ -409,6 +416,7 @@ function resetFilters() {
 }
 
 function openCreate() {
+  if (!canEdit.value) return
   editingId.value = ''
   formError.value = ''
   Object.assign(form, { name: '', description: '' })
@@ -416,6 +424,7 @@ function openCreate() {
 }
 
 function openEdit(complaint) {
+  if (!canEdit.value) return
   editingId.value = complaint.id
   formError.value = ''
   Object.assign(form, { name: complaint.name, description: complaint.description })
@@ -428,6 +437,7 @@ function closeForm() {
 }
 
 async function saveComplaint() {
+  if (!(editingId.value ? canEdit.value : canCreate.value)) return
   const name = form.name.trim()
   const description = form.description.trim()
   if (!name) return
@@ -475,6 +485,7 @@ async function saveComplaint() {
 }
 
 function openDeactivate(complaint) {
+  if (!canEdit.value) return
   deleteError.value = ''
   complaintToDeactivate.value = complaint
 }
@@ -486,7 +497,7 @@ function closeDeactivate() {
 }
 
 async function deactivateComplaint() {
-  if (!complaintToDeactivate.value) return
+  if (!canEdit.value || !complaintToDeactivate.value) return
   if (deletingComplaint.value) return
   const complaint = complaintToDeactivate.value
   const id = Number(complaint.id)
@@ -511,7 +522,7 @@ async function deactivateComplaint() {
 }
 
 async function activateComplaint(complaint) {
-  if (deletingComplaint.value) return
+  if (!canEdit.value || deletingComplaint.value) return
   const id = Number(complaint.id)
   if (!Number.isSafeInteger(id) || id < 1) {
     toast.error('Unable to activate this complaint because its ID is invalid.')
@@ -538,7 +549,7 @@ function toggleDescription(id) {
 }
 
 async function exportCsv() {
-  if (exportLoading.value) return
+  if (!canExport.value || exportLoading.value) return
   exportLoading.value = true
   try {
     const response = await http.get('/customercomplaints/export/csv', { responseType: 'blob' })

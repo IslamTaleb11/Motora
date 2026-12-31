@@ -26,7 +26,7 @@ public class RolesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.RolesView)]
+    [Authorize(Policy = Permissions.UsersView)]
     public async Task<IActionResult> GetAll()
     {
         var roles = await _authService.GetRolesAsync();

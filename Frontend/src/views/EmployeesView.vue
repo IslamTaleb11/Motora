@@ -6,10 +6,10 @@
       :breadcrumbs="[{ label: 'Operations', to: '/dashboard' }, { label: 'Management' }, { label: 'Employees' }]"
     >
       <template #actions>
-        <button class="motora-secondary-button" type="button" :disabled="!filteredCount" @click="exportRoster">
+        <button v-if="canExport" class="motora-secondary-button" type="button" :disabled="!filteredCount" @click="exportRoster">
           <span class="material-symbols-outlined text-[18px] text-secondary">file_download</span>Export Team Roster
         </button>
-        <button class="motora-primary-button" type="button" :disabled="loading" @click="openCreate">
+        <button v-if="canCreate" class="motora-primary-button" type="button" :disabled="loading" @click="openCreate">
           <span class="material-symbols-outlined text-[18px]">payments</span>Set Up Compensation
         </button>
       </template>
@@ -116,16 +116,16 @@
               </td>
               <td class="px-space-md py-3.5 text-right">
                 <div class="flex items-center justify-end gap-1">
-                  <button v-if="!employee.active" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container" title="Reactivate profile" :aria-label="`Reactivate ${fullName(employee)}`" type="button" @click="pendingAction = { type: 'activate', employee }">
+                  <button v-if="!employee.active && canEdit" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container" title="Reactivate profile" :aria-label="`Reactivate ${fullName(employee)}`" type="button" @click="pendingAction = { type: 'activate', employee }">
                     <span class="material-symbols-outlined text-[18px]">restore_page</span>
                   </button>
                   <button v-else class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container" title="View profile" :aria-label="`View ${fullName(employee)}`" type="button" @click="openDrawer('view', employee)">
                     <span class="material-symbols-outlined text-[18px]">visibility</span>
                   </button>
-                  <button class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary-container" :title="employee.compType ? 'Edit rate and role' : 'Set up compensation'" :aria-label="employee.compType ? `Edit ${fullName(employee)}` : `Set up compensation for ${fullName(employee)}`" type="button" @click="openDrawer('edit', employee)">
+                  <button v-if="canEdit || canCreate" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary-container" :title="employee.compType ? 'Edit rate and role' : 'Set up compensation'" :aria-label="employee.compType ? `Edit ${fullName(employee)}` : `Set up compensation for ${fullName(employee)}`" type="button" @click="openDrawer('edit', employee)">
                     <span class="material-symbols-outlined text-[18px]">edit</span>
                   </button>
-                  <button v-if="employee.active" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-error-container hover:text-error" title="Deactivate employee" :aria-label="`Deactivate ${fullName(employee)}`" type="button" @click="pendingAction = { type: 'deactivate', employee }">
+                  <button v-if="employee.active && canEdit" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-error-container hover:text-error" title="Deactivate employee" :aria-label="`Deactivate ${fullName(employee)}`" type="button" @click="pendingAction = { type: 'deactivate', employee }">
                     <span class="material-symbols-outlined text-[18px]">person_off</span>
                   </button>
                 </div>
@@ -198,11 +198,15 @@
                     <p class="text-body-sm text-secondary">Name<strong class="block text-on-surface">{{ fullName(drawerEmployee) }}</strong></p><p class="text-body-sm text-secondary">User ID<strong class="block font-mono text-on-surface">{{ drawerEmployee.userId }}</strong></p>
                     <p class="text-body-sm text-secondary">Phone<strong class="block text-on-surface">{{ drawerEmployee.phone || '—' }}</strong></p><p class="text-body-sm text-secondary">Email<strong class="block text-on-surface">{{ drawerEmployee.email || '—' }}</strong></p>
                   </div>
-                  <label v-if="drawerMode !== 'create'" class="mb-space-md block text-label-md font-medium text-on-surface">Position / Role <span class="text-error">*</span>
+                  <label v-if="drawerMode !== 'create' && canViewRoles" class="mb-space-md block text-label-md font-medium text-on-surface">Position / Role <span class="text-error">*</span>
                     <select v-model.number="form.roleId" class="mt-1 h-9 w-full rounded-lg border border-outline-variant/50 bg-surface-container-lowest px-3 text-body-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20" required :disabled="rolesLoading || !roles.length">
                       <option v-for="role in roles" :key="role.id" :value="role.id">{{ role.name }}</option>
                     </select>
                   </label>
+                  <div v-else-if="drawerMode !== 'create'" class="mb-space-md block text-label-md font-medium text-on-surface">
+                    <span class="block">Position / Role</span>
+                    <strong class="mt-1 block text-body-md text-on-surface">{{ drawerEmployee?.position || '—' }}</strong>
+                  </div>
                 </section>
                 <section>
                   <div class="mb-space-xs flex items-center gap-space-xs"><span class="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-label-sm font-bold text-on-primary">2</span><h3 class="text-headline-sm font-semibold text-on-surface">Compensation Configuration</h3></div>
@@ -236,8 +240,8 @@
             <span v-if="drawerMode === 'view'" class="text-label-sm text-secondary">Profile view</span><span v-else class="text-label-sm text-secondary"><span class="text-error">*</span> Required fields</span>
             <div class="ml-auto flex gap-space-sm">
               <button class="h-9 rounded-lg px-space-md text-label-lg font-medium text-secondary hover:bg-surface-container" type="button" @click="closeDrawer">{{ drawerMode === 'view' ? 'Close' : 'Cancel' }}</button>
-              <button v-if="drawerMode === 'view'" class="h-9 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary hover:bg-primary-container" type="button" @click="startEmployeeEdit">{{ drawerEmployee?.compType ? 'Edit Profile' : 'Set Up Compensation' }}</button>
-              <button v-else class="h-9 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary hover:bg-primary-container disabled:opacity-50" type="submit" form="employee-form" :disabled="saving || drawerLoading || (drawerMode === 'create' ? candidateLoading || !compensationCandidates.length || !form.employeeId : rolesLoading || !roles.length || !form.rowVersion)">{{ saving ? 'Saving...' : drawerMode === 'create' ? 'Set Up Compensation' : 'Save Changes' }}</button>
+              <button v-if="drawerMode === 'view' && (canEdit || canCreate)" class="h-9 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary hover:bg-primary-container" type="button" @click="startEmployeeEdit">{{ drawerEmployee?.compType ? 'Edit Profile' : 'Set Up Compensation' }}</button>
+              <button v-else-if="drawerMode === 'create' ? canCreate : canEdit" class="h-9 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary hover:bg-primary-container disabled:opacity-50" type="submit" form="employee-form" :disabled="saving || drawerLoading || (drawerMode === 'create' ? candidateLoading || !compensationCandidates.length || !form.employeeId : rolesLoading || !roles.length || !form.rowVersion)">{{ saving ? 'Saving...' : drawerMode === 'create' ? 'Set Up Compensation' : 'Save Changes' }}</button>
             </div>
           </footer>
         </aside>
@@ -245,7 +249,7 @@
     </Teleport>
 
     <Teleport to="body">
-      <div v-if="pendingAction" class="fixed inset-0 z-[100] flex items-center justify-center bg-inverse-surface/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="employee-action-title" @click.self="pendingAction = null" @keydown.esc.stop.prevent="pendingAction = null">
+      <div v-if="pendingAction && canEdit" class="fixed inset-0 z-[100] flex items-center justify-center bg-inverse-surface/50 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="employee-action-title" @click.self="pendingAction = null" @keydown.esc.stop.prevent="pendingAction = null">
         <section class="w-full max-w-md rounded-xl bg-surface-container-lowest p-space-lg shadow-2xl">
           <span class="material-symbols-outlined mb-space-sm flex h-11 w-11 items-center justify-center rounded-full bg-error-container text-error">warning</span>
           <h2 id="employee-action-title" class="text-headline-md font-semibold text-on-surface">{{ pendingAction.type === 'activate' ? 'Reactivate employee?' : 'Deactivate employee?' }}</h2>
@@ -272,11 +276,21 @@ import {
   updateEmployee,
 } from '../api/employees.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 import { useGeneralSettingsStore } from '../stores/generalSettings.js'
 import PageHeader from '../components/ui/PageHeader.vue'
 import StatusBadge from '../components/ui/StatusBadge.vue'
+
+const { hasPermission } = useCurrentUser()
+const canView = computed(() => hasPermission(PERMISSIONS.EmployeesView))
+const canCreate = computed(() => hasPermission(PERMISSIONS.EmployeesCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.EmployeesEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.EmployeesExport))
+const canViewRoles = computed(() => hasPermission(PERMISSIONS.UsersView))
 
 const generalSettings = useGeneralSettingsStore()
 const currencySymbol = computed(() => {
@@ -464,6 +478,10 @@ function normalizeEmployee(record) {
 }
 
 async function loadEmployees() {
+  if (!canView.value) {
+    loading.value = false
+    return
+  }
   const requestId = ++employeeLoadRequestId
   loading.value = true
   loadError.value = ''
@@ -506,6 +524,12 @@ function scheduleEmployeeLoad(delay = 0) {
 }
 
 async function loadRoles() {
+  if (!canViewRoles.value) {
+    roles.value = []
+    rolesLoading.value = false
+    rolesError.value = ''
+    return
+  }
   rolesLoading.value = true
   rolesError.value = ''
   try {
@@ -524,6 +548,7 @@ async function loadRoles() {
 }
 
 async function loadPageData() {
+  if (!canView.value) return
   await Promise.all([loadEmployees(), loadRoles()])
 }
 
@@ -559,6 +584,7 @@ function compensationClass(compType) {
 }
 
 function openCreate() {
+  if (!canCreate.value) return
   drawerMode.value = 'create'
   drawerEmployee.value = null
   drawerError.value = ''
@@ -572,6 +598,8 @@ function openCreate() {
 }
 
 async function openDrawer(mode, employee) {
+  if (mode === 'create' && !canCreate.value) return
+  if (mode === 'edit' && !(canEdit.value || canCreate.value)) return
   drawerMode.value = mode
   drawerEmployee.value = employee
   drawerError.value = ''
@@ -599,6 +627,7 @@ async function openDrawer(mode, employee) {
 }
 
 function startCompensationSetup(employee) {
+  if (!canCreate.value) return
   drawerMode.value = 'create'
   drawerError.value = ''
   candidateError.value = ''
@@ -614,6 +643,7 @@ function startCompensationSetup(employee) {
 }
 
 function startEmployeeEdit() {
+  if (!(canEdit.value || canCreate.value)) return
   const employee = drawerEmployee.value
   if (!employee) return
   if (!employee.compType) {
@@ -628,6 +658,7 @@ let candidateSearchTimer
 let candidateRequestId = 0
 
 function searchCompensationCandidates() {
+  if (!canCreate.value) return
   form.employeeId = null
   candidatePage.value = 1
   clearTimeout(candidateSearchTimer)
@@ -641,6 +672,11 @@ function searchCompensationCandidates() {
 }
 
 async function loadCompensationCandidates(search) {
+  if (!canCreate.value) {
+    candidateLoading.value = false
+    compensationCandidates.value = []
+    return
+  }
   const requestId = ++candidateRequestId
   candidateLoading.value = true
   candidateError.value = ''
@@ -677,6 +713,10 @@ function closeDrawer(force = false) {
 }
 
 async function saveEmployee() {
+  if (!(drawerMode.value === 'create' ? canCreate.value : canEdit.value)) {
+    toast.error('You do not have permission to manage employees.')
+    return
+  }
   if (saving.value) return
   if (drawerMode.value === 'edit' && (!Number.isInteger(Number(form.roleId)) || Number(form.roleId) <= 0)) {
     toast.error('Choose an employee role.')
@@ -716,6 +756,7 @@ async function saveEmployee() {
 }
 
 async function confirmEmployeeAction() {
+  if (!canEdit.value) return
   const action = pendingAction.value
   if (!action || saving.value) return
   saving.value = true
@@ -746,6 +787,7 @@ function resetFilters() {
 }
 
 async function exportRoster() {
+  if (!canExport.value) return
   try {
     await downloadCsv('/employees/export/csv', csvFileName('employees'))
     toast.success('Employee roster exported')

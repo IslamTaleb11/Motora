@@ -84,7 +84,7 @@ public class PartBrandsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartBrandsManage)]
+    [Authorize(Policy = Permissions.PartBrandsCreate)]
     public async Task<IActionResult> Create([FromBody] PartBrandCreateDTO dto)
     {
         var (response, brand) = await _service.CreateAsync(dto);
@@ -109,7 +109,7 @@ public class PartBrandsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartBrandsManage)]
+    [Authorize(Policy = Permissions.PartBrandsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] PartBrandUpdateDTO dto)
     {
         var response = await _service.UpdateAsync(id, dto);
@@ -133,7 +133,7 @@ public class PartBrandsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartBrandsManage)]
+    [Authorize(Policy = Permissions.PartBrandsDelete)]
     public async Task<IActionResult> Delete(int id)
     {
         var response = await _service.DeleteAsync(id);
@@ -154,7 +154,7 @@ public class PartBrandsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartBrandsManage)]
+    [Authorize(Policy = Permissions.PartBrandsEdit)]
     public async Task<IActionResult> Restore(int id)
     {
         var response = await _service.RestoreAsync(id);

@@ -13,7 +13,7 @@
         <p class="mt-1 max-w-3xl text-body-md text-secondary">Monitor additional employee working hours, request history, and approval totals.</p>
       </div>
       <div class="flex flex-wrap items-center gap-space-sm">
-        <button class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-space-md text-label-lg font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreateModal">
+        <button v-if="canCreate" class="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-space-md text-label-lg font-semibold text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreateModal">
           <span class="material-symbols-outlined text-[18px]">add_circle</span>Create Request
         </button>
       </div>
@@ -151,7 +151,7 @@
                 </td>
                 <td class="whitespace-nowrap px-space-md py-3 text-right">
                   <button
-                    v-if="request.status === 'pending'"
+                    v-if="canReview && request.status === 'pending'"
                     class="h-8 rounded-md bg-primary-container px-3 text-label-sm font-semibold text-on-primary transition-colors hover:bg-primary"
                     type="button"
                     @click="openReviewModal(request)"
@@ -195,7 +195,7 @@
       </div>
     </section>
 
-    <div v-if="createModalOpen" class="fixed inset-0 z-[100] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="create-request-title" @click.self="closeCreateModal" @keydown.esc.stop.prevent="closeCreateModal">
+    <div v-if="createModalOpen && canCreate" class="fixed inset-0 z-[100] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="create-request-title" @click.self="closeCreateModal" @keydown.esc.stop.prevent="closeCreateModal">
       <form class="flex max-h-[94vh] w-full max-w-7xl flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-2xl" @submit.prevent="submitCreateRequest">
         <header class="flex items-start justify-between gap-space-md border-b border-outline-variant/30 bg-surface-container-low px-space-lg py-space-md">
           <div>
@@ -490,7 +490,7 @@
     </div>
 
     <div
-      v-if="reviewModalOpen && reviewRequest"
+      v-if="reviewModalOpen && reviewRequest && canReview"
       class="fixed inset-0 z-[110] flex items-center justify-center bg-on-surface/50 p-space-sm backdrop-blur-sm sm:p-space-md"
       role="dialog"
       aria-modal="true"
@@ -688,6 +688,8 @@ import {
 } from '../api/repairOrderAmendments.js'
 import { getRepairOrderServices, getRepairOrders, searchRepairOrders } from '../api/repairOrders.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatDateTime as formatConfiguredDateTime, workshopWallClockToUtc } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 
@@ -701,6 +703,14 @@ const additionalHourReasons = [
   { value: 7, label: 'Rework required' },
   { value: 8, label: 'Other' },
 ]
+
+const { hasPermission } = useCurrentUser()
+const canView = computed(() => hasPermission(PERMISSIONS.ExtraHoursView))
+const canCreate = computed(() => hasPermission(PERMISSIONS.ExtraHoursCreate))
+const canReview = computed(() => hasPermission(PERMISSIONS.ExtraHoursReview))
+const canViewRepairOrders = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
+const canViewAmendments = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsView))
+const canViewWorkSessions = computed(() => hasPermission(PERMISSIONS.WorkSessionsView))
 
 const requests = ref([])
 const requestsTotalCount = ref(0)
@@ -848,6 +858,7 @@ watch(selectedService, () => {
 })
 
 onMounted(() => {
+  if (!canView.value) return
   loadRequests()
   loadStatistics()
 })
@@ -1026,7 +1037,7 @@ function clearFilters() {
   currentPage.value = 1
 }
 function openReviewModal(request) {
-  if (request.status !== 'pending') return
+  if (!canReview.value || request.status !== 'pending') return
   reviewRequest.value = {
     ...request,
     explanation: 'No additional technician explanation was provided.',
@@ -1045,6 +1056,10 @@ function closeReviewModal() {
   reviewValidationError.value = ''
 }
 async function confirmReview() {
+  if (!canReview.value) {
+    reviewValidationError.value = 'You do not have permission to review additional hours requests.'
+    return
+  }
   if (!reviewRequest.value || reviewRequest.value.status !== 'pending') {
     reviewValidationError.value = 'Only pending requests can be reviewed.'
     return
@@ -1099,6 +1114,12 @@ async function confirmReview() {
   }
 }
 async function loadRequests(targetPage = currentPage.value) {
+  if (!canView.value) {
+    requests.value = []
+    requestsTotalCount.value = 0
+    requestsLoading.value = false
+    return
+  }
   const requestVersion = ++requestLoadVersion
   const params = {
     Page: targetPage,
@@ -1131,6 +1152,10 @@ async function loadRequests(targetPage = currentPage.value) {
   }
 }
 async function loadStatistics() {
+  if (!canView.value) {
+    statisticsError.value = ''
+    return
+  }
   const requestVersion = ++statisticsLoadVersion
   statisticsError.value = ''
   try {
@@ -1207,6 +1232,7 @@ function optionalNumber(record, key) {
   return number
 }
 function openCreateModal() {
+  if (!canCreate.value) return
   modalServiceRequestVersion += 1
   selectedOrderId.value = null
   selectedOrder.value = null
@@ -1251,7 +1277,7 @@ async function loadModalServices(order) {
   modalServicesError.value = ''
   modalAmendmentsError.value = ''
   const [servicesResult, amendmentsResult] = await Promise.allSettled([
-    getRepairOrderServices(order.id),
+    canViewRepairOrders.value ? getRepairOrderServices(order.id) : Promise.resolve([]),
     loadModalAmendments(order.id),
   ])
   if (requestVersion !== modalServiceRequestVersion) return
@@ -1304,6 +1330,7 @@ async function loadModalServices(order) {
   modalServicesLoading.value = false
 }
 async function loadModalAmendments(repairOrderId) {
+  if (!canViewAmendments.value) return []
   const pageSize = 100
   const amendments = []
   let totalPages = 1
@@ -1350,7 +1377,9 @@ async function loadModalAmendments(repairOrderId) {
 
       const employees = await Promise.all(assignments.map(async (assignment) => {
         const assignmentId = requiredNumber(assignment, 'Id')
-        const sessionsResponse = await getRepairOrderAmendmentWorkSessions(assignmentId)
+        const sessionsResponse = canViewWorkSessions.value
+          ? await getRepairOrderAmendmentWorkSessions(assignmentId)
+          : []
         if (!Array.isArray(sessionsResponse)) {
           throw new Error(`The server returned an unexpected work-session list for assignment ${assignmentId}.`)
         }
@@ -1393,6 +1422,13 @@ async function loadModalAmendments(repairOrderId) {
   }))
 }
 async function loadModalRepairOrders(targetPage = modalOrderPage.value) {
+  if (!canViewRepairOrders.value) {
+    modalOrders.value = []
+    modalOrderTotal.value = 0
+    modalOrdersLoading.value = false
+    modalOrdersError.value = 'You do not have permission to view repair orders.'
+    return
+  }
   const requestVersion = ++modalOrderRequestVersion
   const search = modalOrderSearch.value.trim()
   const params = {
@@ -1427,6 +1463,10 @@ async function loadModalRepairOrders(targetPage = modalOrderPage.value) {
   }
 }
 async function submitCreateRequest() {
+  if (!canCreate.value) {
+    toast.error('You do not have permission to create additional hours requests.')
+    return
+  }
   if (!selectedOrder.value || !modalServiceId.value) {
     toast.error('Select a repair order and service.')
     return

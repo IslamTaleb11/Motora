@@ -402,10 +402,6 @@ public class AuthService
         if (emailVerifiedAt.HasValue)
             claims.Add(new Claim("email_verified_at", emailVerifiedAt.Value.ToUniversalTime().ToString("o")));
 
-        // Embed the effective permissions so tokens are self-describing.
-        foreach (var permission in BusinessLayer.Authorization.RolePermissions.GetPermissions(roleName))
-            claims.Add(new Claim("permission", permission));
-
         return claims;
     }
 }

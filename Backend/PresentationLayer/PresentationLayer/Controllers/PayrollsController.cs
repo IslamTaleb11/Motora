@@ -26,7 +26,7 @@ public sealed class PayrollsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PayrollManage)]
+    [Authorize(Policy = Permissions.PayrollGenerate)]
     public async Task<IActionResult> CreatePayroll([FromBody] PayrollCreateDTO request)
     {
         if (!ModelState.IsValid)

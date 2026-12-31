@@ -35,7 +35,8 @@ public sealed class RepairOrdersController : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        return Ok(await _service.GetPagedAsync(query));
+        return Ok(await _service.GetPagedAsync(query, AuthenticatedUserClaims.GetEmployeeId(User),
+            AuthenticatedUserClaims.GetUserId(User)));
     }
 
     [HttpGet("customer/{customerId:int}")]
@@ -59,7 +60,8 @@ public sealed class RepairOrdersController : ControllerBase
             return BadRequest(new { Message = "Customer ID must be greater than zero." });
 
         query.CustomerId = customerId;
-        return Ok(await _service.SearchAsync(query));
+        return Ok(await _service.SearchAsync(query, AuthenticatedUserClaims.GetEmployeeId(User),
+            AuthenticatedUserClaims.GetUserId(User)));
     }
 
     [HttpGet("search")]
@@ -79,7 +81,8 @@ public sealed class RepairOrdersController : ControllerBase
         if (string.IsNullOrWhiteSpace(query.SearchTerm))
             return BadRequest(new { Message = "SearchTerm is required." });
 
-        return Ok(await _service.SearchAsync(query));
+        return Ok(await _service.SearchAsync(query, AuthenticatedUserClaims.GetEmployeeId(User),
+            AuthenticatedUserClaims.GetUserId(User)));
     }
 
     [HttpGet("statistics")]
@@ -93,7 +96,8 @@ public sealed class RepairOrdersController : ControllerBase
     [Authorize(Policy = Permissions.RepairOrdersView)]
     public async Task<IActionResult> GetRepairOrdersStatistics()
     {
-        return Ok(await _service.GetStatisticsAsync());
+        return Ok(await _service.GetStatisticsAsync(AuthenticatedUserClaims.GetEmployeeId(User),
+            AuthenticatedUserClaims.GetUserId(User)));
     }
 
     [HttpGet("export/csv")]
@@ -104,14 +108,14 @@ public sealed class RepairOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.RepairOrdersExport)]
+    [Authorize(Policy = Permissions.RepairOrdersView)]
     public async Task<IActionResult> ExportAllCsv()
     {
         var result = await _service.GetPagedAsync(new RepairOrderQueryDTO
         {
             PageNumber = 1,
             PageSize = int.MaxValue
-        });
+        }, AuthenticatedUserClaims.GetEmployeeId(User), AuthenticatedUserClaims.GetUserId(User));
 
         var bytes = CsvExportHelper.Build(
             new[]
@@ -227,7 +231,7 @@ public sealed class RepairOrdersController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.RepairOrdersStatus)]
+    [Authorize(Policy = Permissions.RepairOrdersChangeStatusAndAssignEmployees)]
     public async Task<IActionResult> ChangeStatusAndAssignEmployees(
         int id,
         [FromBody] RepairOrderStatusAndEmployeesUpdateDTO request)

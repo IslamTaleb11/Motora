@@ -1,7 +1,5 @@
-﻿using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.RepairOrderServiceEmployeeAdditionalHours;
 using BusinessLayer.DTOs.Common;
-using BusinessLayer.Exceptions;
 using DataAccessLayer.Repositories;
 using Shared.Enums;
 using System;
@@ -18,34 +16,27 @@ namespace BusinessLayer.Services
         private readonly RepairOrderService _repairOrderService;
         private readonly VehicleRepairRepository _vehicleRepairRepository;
         private readonly GeneralSettingsService _generalSettingsService;
-        private readonly ICurrentUser _currentUser;
+        private readonly EmployeeService _employeeService;
 
         public RepairOrderServiceEmployeeAdditionalHoursService(RepairOrderServiceEmployeeAdditionalHoursRepository repo,
             RepairOrderService repairOrderService, VehicleRepairRepository vehicleRepairRepository,
-            GeneralSettingsService generalSettingsService, ICurrentUser currentUser)
+            GeneralSettingsService generalSettingsService, EmployeeService employeeService)
         {
             _repo = repo;
             _repairOrderService = repairOrderService;
             _vehicleRepairRepository = vehicleRepairRepository;
             _generalSettingsService = generalSettingsService;
-            _currentUser = currentUser;
-        }
-
-        private bool IsMechanic => _currentUser.HasRole("Mechanic");
-
-        private int? MechanicScopeEmployeeId
-        {
-            get
-            {
-                if (!IsMechanic)
-                    return null;
-                return _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-            }
+            _employeeService = employeeService;
         }
 
         public async Task<RepairOrderServiceEmployeeAdditionalHoursResponse> Create(CreateRepairOrderServiceEmployeeAdditionalHoursDTO request,
             int employeeId)
         {
+            if (!await _repo.BelongsToEmployeeAsync(request.RepairOrderServiceEmployeeId, employeeId))
+            {
+                return RepairOrderServiceEmployeeAdditionalHoursResponse.RepairOrderServiceEmployeeNotFound;
+            }
+
             if (!await _repairOrderService.RepairOrderServiceEmployeeExistsAsync(request.RepairOrderServiceEmployeeId))
             {
                 return RepairOrderServiceEmployeeAdditionalHoursResponse.RepairOrderServiceEmployeeNotFound;
@@ -56,13 +47,6 @@ namespace BusinessLayer.Services
             if (repairOrderServiceEmployee is null)
             {
                 return RepairOrderServiceEmployeeAdditionalHoursResponse.RepairOrderServiceEmployeeNotFound;
-            }
-
-            if (IsMechanic)
-            {
-                var currentEmployeeId = _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-                if (repairOrderServiceEmployee.EmployeeId != currentEmployeeId)
-                    throw new ForbiddenAccessException();
             }
 
             if (await _vehicleRepairRepository.IsCompletedAsync(repairOrderServiceEmployee!.RepairOrderService.RepairOrderId))
@@ -106,10 +90,11 @@ namespace BusinessLayer.Services
             return RepairOrderServiceEmployeeAdditionalHoursResponse.Success;
         }
 
-        public async Task<RepairOrderServiceEmployeeAdditionalHoursStatisticsDTO> GetStatisticsAsync()
+        public async Task<RepairOrderServiceEmployeeAdditionalHoursStatisticsDTO> GetStatisticsAsync(
+            int? employeeId, int userId)
         {
             var (pendingRequests, approvedRequests, partiallyApprovedRequests, rejectedRequests, approvedAdditionalHours) =
-                await _repo.GetStatisticsAsync(MechanicScopeEmployeeId);
+                await _repo.GetStatisticsAsync(employeeId);
 
             return new RepairOrderServiceEmployeeAdditionalHoursStatisticsDTO
             {
@@ -160,7 +145,8 @@ namespace BusinessLayer.Services
         }
 
         public async Task<PagedResponseDTO<RepairOrderServiceEmployeeAdditionalHoursListDTO>> GetRequestsAsync(
-            RepairOrderServiceEmployeeAdditionalHoursQueryDTO query)
+            RepairOrderServiceEmployeeAdditionalHoursQueryDTO query,
+            int? employeeId, int userId)
         {
             var (requests, totalCount) = await _repo.GetRequestsAsync(
                 query.SearchTerm,
@@ -169,7 +155,7 @@ namespace BusinessLayer.Services
                 query.DateTo?.Date.AddDays(1),
                 query.Page,
                 query.PageSize,
-                MechanicScopeEmployeeId);
+                employeeId);
 
             var data = new List<RepairOrderServiceEmployeeAdditionalHoursListDTO>();
             foreach (var request in requests)

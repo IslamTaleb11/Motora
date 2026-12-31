@@ -1,3 +1,4 @@
+using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.Auth;
 using BusinessLayer.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -128,6 +129,7 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("logout")]
+    [Authorize(Policy = Permissions.AccountLogout)]
     [SwaggerOperation(Summary = "Logout by revoking the provided refresh token")]
     [ProducesResponseType(typeof(MessageResponseDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(MessageResponseDTO), StatusCodes.Status400BadRequest)]

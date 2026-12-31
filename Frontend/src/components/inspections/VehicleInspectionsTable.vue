@@ -74,13 +74,13 @@
                 <span class="material-symbols-outlined text-[18px]">visibility</span>
               </button>
               <template v-if="inspection.status === 'pending' || inspection.status === 'inProgress'">
-                <button class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high" type="button" title="Edit inspection" @click="$emit('edit', inspection)">
+                <button v-if="canManage" class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high" type="button" title="Edit inspection" @click="$emit('edit', inspection)">
                   <span class="material-symbols-outlined text-[18px]">edit</span>
                 </button>
-                <button class="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 transition-colors hover:bg-emerald-50" type="button" title="Complete inspection" aria-label="Complete inspection" @click="$emit('complete', inspection)">
+                <button v-if="canStatus" class="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 transition-colors hover:bg-emerald-50" type="button" title="Complete inspection" aria-label="Complete inspection" @click="$emit('complete', inspection)">
                   <span class="material-symbols-outlined text-[18px]">check_circle</span>
                 </button>
-                <button class="flex h-8 w-8 items-center justify-center rounded-lg text-error transition-colors hover:bg-rose-50" type="button" title="Cancel inspection" @click="$emit('cancel', inspection)">
+                <button v-if="canStatus" class="flex h-8 w-8 items-center justify-center rounded-lg text-error transition-colors hover:bg-rose-50" type="button" title="Cancel inspection" @click="$emit('cancel', inspection)">
                   <span class="material-symbols-outlined text-[18px]">cancel</span>
                 </button>
               </template>
@@ -133,6 +133,8 @@ const props = defineProps({
   inspections: { type: Array, default: () => [] },
   loading: { type: Boolean, default: false },
   selectable: { type: Boolean, default: false },
+  canManage: { type: Boolean, default: true },
+  canStatus: { type: Boolean, default: true },
   selectedId: { type: Number, default: 0 },
   page: { type: Number, default: 1 },
   pageSize: { type: Number, default: 8 },

@@ -20,7 +20,7 @@
               <span class="material-symbols-outlined text-[18px]" :class="{ 'animate-spin': loading || statsLoading }">sync</span>
               <span>Refresh</span>
             </button>
-            <button class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary disabled:opacity-50" title="Export the current page of results" type="button" :disabled="!movements.length" @click="exportCsv">
+            <button v-if="canExport" class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary disabled:opacity-50" title="Export the current page of results" type="button" :disabled="!movements.length" @click="exportCsv">
               <span class="material-symbols-outlined text-[18px]">file_download</span>
               Export CSV
             </button>
@@ -284,12 +284,16 @@ import {
   searchStockMovements,
 } from '../api/stockMovements.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 import {
   formatDate as formatConfiguredDate,
   formatTime as formatConfiguredTime,
 } from '../utils/dateTime.js'
 
+const { hasPermission } = useCurrentUser()
+const canExport = computed(() => hasPermission(PERMISSIONS.StockMovementsExport))
 const movements = ref([])
 const selectedMovement = ref(null)
 const searchTerm = ref('')
@@ -581,6 +585,7 @@ async function copyId(id) {
 }
 
 async function exportCsv() {
+  if (!canExport.value) return
   try {
     await downloadCsv('/stock-movements/export/csv', csvFileName('stock-movements'))
     toast.success('Stock movements exported')

@@ -15,6 +15,7 @@
       </div>
       <div class="flex items-center gap-space-sm self-start md:self-auto">
         <button
+          v-if="canExport"
           class="flex h-9 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container disabled:cursor-not-allowed disabled:opacity-60"
           type="button"
           :disabled="exportLoading || !totalCount"
@@ -24,6 +25,7 @@
           {{ exportLoading ? 'Exporting...' : 'Export CSV' }}
         </button>
         <button
+          v-if="canCreate"
           class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary"
           type="button"
           @click="openCreate"
@@ -140,7 +142,7 @@
               <th class="w-12 px-space-lg py-3" scope="col"><span class="sr-only">Category icon</span></th>
               <th class="px-space-md py-3 font-semibold" scope="col">Category Name</th>
               <th class="w-48 px-space-md py-3 font-semibold" scope="col">Status</th>
-              <th class="w-44 px-space-lg py-3 text-right font-semibold" scope="col">Actions</th>
+              <th v-if="canManage" class="w-44 px-space-lg py-3 text-right font-semibold" scope="col">Actions</th>
             </tr>
           </thead>
           <tbody class="text-body-md text-on-surface">
@@ -165,9 +167,10 @@
                   Active
                 </span>
               </td>
-              <td class="px-space-lg py-3.5 text-right">
+              <td v-if="canManage" class="px-space-lg py-3.5 text-right">
                 <div class="flex items-center justify-end gap-1">
                   <button
+                    v-if="canEdit"
                     class="flex h-8 items-center gap-1 rounded-lg px-2.5 text-label-md text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary"
                     type="button"
                     :aria-label="`Edit ${category.name}`"
@@ -177,6 +180,7 @@
                     <span>Edit</span>
                   </button>
                   <button
+                    v-if="canEdit"
                     class="flex h-8 items-center justify-center rounded-lg px-2 text-outline transition-colors hover:bg-error-container hover:text-on-error-container"
                     type="button"
                     :aria-label="`Deactivate ${category.name}`"
@@ -201,6 +205,7 @@
           {{ search ? 'Try another search term or create a category.' : 'Create a category to organize parts in your inventory.' }}
         </p>
         <button
+          v-if="canCreate"
           class="mt-space-md h-8 rounded-lg bg-primary-container px-space-md text-label-md text-on-primary transition-colors hover:bg-primary"
           type="button"
           @click="openCreate"
@@ -278,7 +283,7 @@
     </div>
 
     <Teleport to="body">
-      <div v-if="drawerOpen" class="fixed inset-0 z-[80]">
+      <div v-if="drawerOpen && (editingCategory ? canEdit : canCreate)" class="fixed inset-0 z-[80]">
         <button class="absolute inset-0 h-full w-full cursor-default bg-on-surface/20 backdrop-blur-[2px]" aria-label="Close category editor" type="button" @click="closeDrawer"></button>
         <section
           class="absolute inset-y-0 right-0 flex w-full max-w-md flex-col justify-between bg-surface-container-lowest shadow-2xl"
@@ -357,7 +362,7 @@
         </section>
       </div>
 
-      <div v-if="categoryToDeactivate" class="fixed inset-0 z-[90] flex items-center justify-center p-space-md">
+      <div v-if="categoryToDeactivate && canEdit" class="fixed inset-0 z-[90] flex items-center justify-center p-space-md">
         <button class="absolute inset-0 h-full w-full cursor-default bg-on-surface/30 backdrop-blur-[2px]" aria-label="Cancel deactivation" type="button" @click="categoryToDeactivate = null"></button>
         <section class="relative flex w-full max-w-md flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-xl shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="deactivate-dialog-title">
           <div class="flex items-start gap-space-md">
@@ -394,8 +399,15 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { createPartCategory, deactivatePartCategory, getPartCategories, updatePartCategory } from '../api/partCategories.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.PartCategoriesCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.PartCategoriesEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.PartCategoriesExport))
 const categories = ref([])
 const totalCount = ref(0)
 const loading = ref(false)
@@ -465,6 +477,7 @@ function clearSearch() {
 }
 
 async function openCreate() {
+  if (!canCreate.value) return
   editingCategory.value = null
   categoryName.value = ''
   validationError.value = ''
@@ -474,6 +487,7 @@ async function openCreate() {
 }
 
 async function openEdit(category) {
+  if (!canEdit.value) return
   editingCategory.value = { id: category.id, name: category.name }
   categoryName.value = category.name
   validationError.value = ''
@@ -489,6 +503,7 @@ function closeDrawer() {
 }
 
 async function saveCategory() {
+  if (!(editingCategory.value ? canEdit.value : canCreate.value)) return
   const name = categoryName.value.trim()
   if (!name) {
     validationError.value = 'Category name cannot be blank.'
@@ -521,7 +536,7 @@ async function saveCategory() {
 
 async function deactivateCategory() {
   const category = categoryToDeactivate.value
-  if (!category || deactivating.value) return
+  if (!canEdit.value || !category || deactivating.value) return
   deactivating.value = true
   try {
     await deactivatePartCategory(category.id)
@@ -584,7 +599,7 @@ async function loadCategories() {
 }
 
 async function exportCategories() {
-  if (exportLoading.value || !totalCount.value) return
+  if (!canExport.value || exportLoading.value || !totalCount.value) return
   exportLoading.value = true
   try {
     await downloadCsv('/part-categories/export/csv', csvFileName('part-categories'))

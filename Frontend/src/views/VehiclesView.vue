@@ -6,10 +6,10 @@
       :breadcrumbs="[{ label: 'Operations', to: '/dashboard' }, { label: 'Fleet & Assets' }, { label: 'Vehicles' }]"
     >
       <template #actions>
-        <button class="motora-secondary-button" type="button" :disabled="exportLoading" @click="exportCsv">
+        <button v-if="canExport" class="motora-secondary-button" type="button" :disabled="exportLoading" @click="exportCsv">
           <span class="material-symbols-outlined text-headline-md text-secondary" :class="{ 'animate-spin': exportLoading }">{{ exportLoading ? 'progress_activity' : 'file_download' }}</span>{{ exportLoading ? 'Exporting...' : 'Export CSV' }}
         </button>
-        <button class="motora-primary-button" type="button" @click="openCreate">
+        <button v-if="canCreateVehicles" class="motora-primary-button" type="button" @click="openCreate">
           <span class="material-symbols-outlined text-headline-md">add</span>Add Vehicle
         </button>
       </template>
@@ -114,8 +114,8 @@
               <td class="px-space-md py-3 text-right">
                 <div class="inline-flex items-center justify-end gap-1">
                   <button class="h-8 rounded bg-surface-container-low px-2.5 text-label-md font-medium transition-colors hover:bg-surface-container" type="button" @click="viewVehicle(vehicle)">View</button>
-                  <button class="h-8 rounded px-2.5 text-label-md text-secondary transition-colors hover:bg-surface-container-low hover:text-on-surface" :aria-label="`Edit ${vehicle.name}`" title="Edit vehicle" type="button" @click="openEdit(vehicle)">Edit</button>
-                  <div class="relative">
+                  <button v-if="canManageVehicles" class="h-8 rounded px-2.5 text-label-md text-secondary transition-colors hover:bg-surface-container-low hover:text-on-surface" :aria-label="`Edit ${vehicle.name}`" title="Edit vehicle" type="button" @click="openEdit(vehicle)">Edit</button>
+                  <div v-if="canManageVehicles" class="relative">
                     <div v-if="activeMenuVehicleId === vehicle.id" class="absolute right-0 top-full z-30 mt-1 w-48 overflow-hidden rounded-lg bg-surface-container-lowest py-1 shadow-xl ring-1 ring-outline-variant/30">
                       <button class="flex w-full items-center gap-2 px-3 py-2 text-left text-label-md transition-colors disabled:cursor-not-allowed disabled:opacity-50" :class="vehicle.active ? 'text-error hover:bg-error-container' : 'text-tertiary hover:bg-tertiary/10'" type="button" :disabled="deactivatingVehicleId === Number(vehicle.id)" @click="openDeactivateModal(vehicle)"><span class="material-symbols-outlined text-headline-md">{{ vehicle.active ? 'block' : 'check_circle' }}</span>{{ vehicle.active ? 'Deactivate vehicle' : 'Activate vehicle' }}</button>
                     </div>
@@ -165,7 +165,7 @@
     </div>
 
     <VehicleFormDrawer
-      :open="isCreating || Boolean(editingVehicle)"
+      :open="(isCreating && canCreateVehicles) || (Boolean(editingVehicle) && canManageVehicles)"
       :is-creating="isCreating"
       :vehicle="editingVehicle"
       :vehicles="vehicles"
@@ -175,7 +175,7 @@
       @options-loaded="handleVehicleOptionsLoaded"
     />
 
-    <div v-if="vehicleToDeactivate" class="fixed inset-0 z-[70] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="deactivate-vehicle-title" @click.self="closeDeactivateModal">
+    <div v-if="vehicleToDeactivate && canManageVehicles" class="fixed inset-0 z-[70] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="deactivate-vehicle-title" @click.self="closeDeactivateModal">
       <section class="w-full max-w-md overflow-hidden rounded-2xl bg-surface-container-lowest shadow-2xl">
         <div class="flex items-start gap-space-md border-b border-outline-variant/30 bg-error-container/50 p-space-xl">
           <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-error/10 text-error">
@@ -249,11 +249,17 @@ import MetricCard from '../components/ui/MetricCard.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import VehicleFormDrawer from '../components/vehicles/VehicleFormDrawer.vue'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatDateTime } from '../utils/dateTime.js'
 import { formatDistance as formatConfiguredDistance } from '../utils/format.js'
 
 const headings = ['Vehicle', 'Plate Number', 'Year', 'Type', 'Fuel', 'Mileage', 'Customer / Owner', 'Status', 'Last Visit', 'Actions']
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canCreateVehicles = computed(() => hasPermission(PERMISSIONS.CustomerVehiclesManage))
+const canManageVehicles = computed(() => hasPermission(PERMISSIONS.VehiclesManage))
+const canExport = computed(() => hasPermission(PERMISSIONS.VehiclesExport))
 const vehicleCompanies = ref([])
 const vehicleModels = ref([])
 const vehicleTypes = ref([])
@@ -650,10 +656,12 @@ function resetFilters() {
   currentPage.value = 1
 }
 function openCreate() {
+  if (!canCreateVehicles.value) return
   editingVehicle.value = null
   isCreating.value = true
 }
 function openEdit(vehicle) {
+  if (!canManageVehicles.value) return
   isCreating.value = false
   editingVehicle.value = vehicle
 }
@@ -663,6 +671,7 @@ function closeForm() {
 }
 
 function openDeactivateModal(vehicle) {
+  if (!canManageVehicles.value) return
   activeMenuVehicleId.value = null
   vehicleToDeactivate.value = vehicle
 }
@@ -672,6 +681,7 @@ function closeDeactivateModal() {
 }
 
 async function confirmDeactivateVehicle() {
+  if (!canManageVehicles.value) return
   if (vehicleToDeactivate.value) await deactivateVehicle(vehicleToDeactivate.value)
   if (deactivatingVehicleId.value === null) vehicleToDeactivate.value = null
 }
@@ -691,7 +701,7 @@ function handleVehicleOptionsLoaded({ companies, models, fuels, types }) {
   vehicleTypes.value = types
 }
 async function deactivateVehicle(vehicle) {
-  if (deactivatingVehicleId.value !== null) return
+  if (!canManageVehicles.value || deactivatingVehicleId.value !== null) return
 
   const vehicleId = Number(vehicle.id)
   const isActive = vehicle.active
@@ -725,7 +735,7 @@ function ownerCountFor(vehicle) {
   return ownersFor(vehicle).length
 }
 async function exportCsv() {
-  if (exportLoading.value) return
+  if (!canExport.value || exportLoading.value) return
 
   exportLoading.value = true
   try {

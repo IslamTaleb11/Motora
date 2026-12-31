@@ -148,7 +148,7 @@ public class PartsPurchasesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [Authorize]
-    [Authorize(Policy = Permissions.PartsPurchasesManage)]
+    [Authorize(Policy = Permissions.PartsPurchasesApprove)]
     public async Task<IActionResult> Receive(int id)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -174,7 +174,7 @@ public class PartsPurchasesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartsPurchasesManage)]
+    [Authorize(Policy = Permissions.PartsPurchasesDelete)]
     public async Task<IActionResult> Cancel(int id)
     {
         var response = await _service.CancelAsync(id);
@@ -196,7 +196,7 @@ public class PartsPurchasesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PartsPurchasesManage)]
+    [Authorize(Policy = Permissions.PartsPurchasesEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] PartsPurchaseUpdateDTO dto)
     {
         var response = await _service.UpdateAsync(id, dto);
@@ -221,7 +221,7 @@ public class PartsPurchasesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [Authorize]
-    [Authorize(Policy = Permissions.PartsPurchasesManage)]
+    [Authorize(Policy = Permissions.PartsPurchasesCreate)]
     public async Task<IActionResult> Create([FromBody] PartsPurchaseCreateDTO dto)
     {
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);

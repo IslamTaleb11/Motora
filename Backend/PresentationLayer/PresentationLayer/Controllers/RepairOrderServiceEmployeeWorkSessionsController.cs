@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Shared.Enums;
+using PresentationLayer.Helpers;
 
 namespace PresentationLayer.Controllers
 {
@@ -28,14 +29,23 @@ namespace PresentationLayer.Controllers
         [ProducesResponseType(StatusCodes.Status409Conflict)]
         [ProducesResponseType(StatusCodes.Status500InternalServerError)]
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-        [Authorize(Policy = Permissions.WorkSessionsManage)]
+        [Authorize(Policy = Permissions.WorkSessionsStart)]
         public async Task<IActionResult> Toggle([FromBody] CreateRepairOrderServiceEmployeeWorkSessionDTO request)
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            var employeeId = int.Parse(User.FindFirst("employee_id")!.Value);
+            var employeeId = AuthenticatedUserClaims.GetEmployeeId(User);
+            if (!employeeId.HasValue)
+            {
+                return Unauthorized(new { Message = "Authenticated employee is required." });
+            }
 
-            var result = await _service.CreateOrUpdateWorkSession(request.RepairOrderServiceEmployeeId, employeeId, request.WorkStatus);
+            var canManageAnySession = AuthenticatedUserClaims.HasPermission(User, Permissions.WorkSessionsManage);
+            var result = await _service.CreateOrUpdateWorkSession(
+                request.RepairOrderServiceEmployeeId,
+                employeeId.Value,
+                request.WorkStatus,
+                canManageAnySession);
 
             return result switch
             {

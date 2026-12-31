@@ -28,7 +28,7 @@ public sealed class RepairOrderEmployeeEarningController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PayrollManage)]
+    [Authorize(Policy = Permissions.PayrollGenerate)]
     public async Task<IActionResult> CalculateEarnings(
         [FromBody] CalculateEmployeeEarningsRequestDTO request)
     {

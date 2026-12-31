@@ -89,10 +89,10 @@
                     <button class="inline-flex h-8 items-center gap-1 rounded-lg bg-surface-container-low px-space-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-high" type="button" @click="viewAmendment(amendment)">
                       <span class="material-symbols-outlined text-[16px]">visibility</span>View
                     </button>
-                    <button v-if="amendment.status === 'Approval Pending'" class="inline-flex h-8 items-center gap-1 rounded-lg bg-surface-container-low px-space-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-high" type="button" @click="editAmendment(amendment)">
+                    <button v-if="canManage && amendment.status === 'Approval Pending'" class="inline-flex h-8 items-center gap-1 rounded-lg bg-surface-container-low px-space-sm text-label-sm font-semibold text-on-surface hover:bg-surface-container-high" type="button" @click="editAmendment(amendment)">
                       <span class="material-symbols-outlined text-[16px]">edit</span>Update
                     </button>
-                    <button v-if="amendment.status === 'Approval Pending'" class="inline-flex h-8 items-center gap-1 rounded-lg bg-tertiary px-space-sm text-label-sm font-semibold text-on-tertiary hover:opacity-90 disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestAccept(amendment)">
+                    <button v-if="canAccept && amendment.status === 'Approval Pending'" class="inline-flex h-8 items-center gap-1 rounded-lg bg-tertiary px-space-sm text-label-sm font-semibold text-on-tertiary hover:opacity-90 disabled:opacity-50" type="button" :disabled="savingStatus" @click="requestAccept(amendment)">
                       <span class="material-symbols-outlined text-[16px]">check_circle</span>Accept
                     </button>
                   </div>
@@ -127,19 +127,21 @@
       </button>
     </template>
 
-    <div v-if="pendingAccept" class="fixed inset-0 z-[120] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="amendment-accept-title" @click.self="closeAcceptModal" @keydown.esc.stop.prevent="closeAcceptModal">
+    <div v-if="pendingAccept && canAccept" class="fixed inset-0 z-[120] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="amendment-accept-title" @click.self="closeAcceptModal" @keydown.esc.stop.prevent="closeAcceptModal">
       <section class="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-2xl">
         <header class="border-b border-outline-variant/30 px-space-lg py-space-md">
           <div class="mb-space-sm flex h-11 w-11 items-center justify-center rounded-full bg-tertiary-fixed/60 text-tertiary">
             <span class="material-symbols-outlined">group_add</span>
           </div>
           <h2 id="amendment-accept-title" class="text-headline-md font-semibold text-on-surface">
-            {{ pendingAccept.services.length ? 'Assign employees before accepting' : 'Accept this amendment?' }}
+            {{ pendingAccept.services.length && canAssignBeforeAccept ? 'Assign employees before accepting' : 'Accept this amendment?' }}
           </h2>
           <p class="mt-1 text-body-sm text-secondary">
-            {{ pendingAccept.services.length
-              ? 'Assign at least one active employee to every amendment service.'
-              : 'This amendment has no services to assign. Confirm to accept it.' }}
+            {{ assignmentUnavailableReason
+              ? 'Confirm to accept the amendment now. Employee assignments can be completed later from the amendment details page.'
+              : pendingAccept.services.length
+                ? 'Assign at least one active employee to every amendment service.'
+                : 'This amendment has no services to assign. Confirm to accept it.' }}
           </p>
         </header>
 
@@ -152,6 +154,9 @@
           <div v-if="assignmentLoading" class="flex min-h-28 items-center justify-center gap-2 text-body-sm text-secondary" role="status">
             <span class="material-symbols-outlined animate-spin">progress_activity</span>Loading employees and service labor hours...
           </div>
+          <p v-else-if="assignmentUnavailableReason" class="rounded-lg bg-secondary-container/40 p-space-md text-body-sm text-on-surface-variant">
+            {{ assignmentUnavailableReason }}
+          </p>
           <template v-else-if="pendingAccept.services.length">
             <p v-if="!assignmentEmployees.length && !assignmentError" class="rounded-lg bg-surface-container-low p-space-md text-body-sm text-secondary">
               No active employees are available to assign.
@@ -227,11 +232,22 @@ import { getRepairOrderById } from '../api/repairOrders.js'
 import { getService } from '../api/services.js'
 import { repairOrderAmendmentReasonLabel } from '../enums/repairOrderAmendmentReason.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatDate as formatConfiguredDate } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 
 const route = useRoute()
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canManage = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsManage))
+const canStatus = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsStatus))
+const canAssign = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsAssign))
+const canAccept = computed(() => canStatus.value)
+const canViewEmployees = computed(() => hasPermission(PERMISSIONS.EmployeesView))
+const canViewServices = computed(() => hasPermission(PERMISSIONS.ServicesView))
+const canAssignBeforeAccept = computed(() => canAssign.value && canViewEmployees.value && canViewServices.value)
+const canViewRepairOrders = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
 const loading = ref(true)
 const error = ref('')
 const statusError = ref('')
@@ -239,6 +255,7 @@ const savingStatus = ref(false)
 const assignmentEmployees = ref([])
 const assignmentError = ref('')
 const acceptError = ref('')
+const assignmentUnavailableReason = ref('')
 const serviceEmployeeAssignments = ref({})
 const assignmentDraftKey = ref(0)
 const repairOrder = ref(null)
@@ -248,7 +265,7 @@ const pageSize = 10
 const pendingAccept = ref(null)
 let acceptRequestVersion = 0
 
-const canAddAmendment = computed(() => repairOrder.value?.status === 'Accepted')
+const canAddAmendment = computed(() => canManage.value && repairOrder.value?.status === 'Accepted')
 const pageCount = computed(() => Math.max(1, Math.ceil(amendments.value.length / pageSize)))
 const visibleAmendments = computed(() => amendments.value.slice((page.value - 1) * pageSize, page.value * pageSize))
 const assignmentLoadingEmployees = ref(false)
@@ -257,6 +274,7 @@ const assignmentLoading = computed(() => assignmentLoadingEmployees.value || ass
 const canConfirmAccept = computed(() => {
   if (!pendingAccept.value) return false
   if (!pendingAccept.value.services.length) return true
+  if (!canAssignBeforeAccept.value) return true
   return assignmentEmployees.value.length > 0
     && pendingAccept.value.services.every((service) => {
       const assignments = serviceEmployeeAssignments.value[service.id] || []
@@ -438,9 +456,14 @@ async function loadPage() {
     if (!Number.isInteger(repairOrderId) || repairOrderId <= 0) throw new Error('The repair order ID is invalid.')
 
     const navigationOrder = window.history.state?.repairOrder
-    const orderRecord = Number(navigationOrder?.id) === repairOrderId
-      ? navigationOrder
-      : await getRepairOrderById(repairOrderId)
+    let orderRecord
+    if (Number(navigationOrder?.id) === repairOrderId) {
+      orderRecord = navigationOrder
+    } else if (canViewRepairOrders.value) {
+      orderRecord = await getRepairOrderById(repairOrderId)
+    } else {
+      orderRecord = { id: repairOrderId, status: 'Unknown' }
+    }
     if (!orderRecord) throw new Error('Repair order not found.')
     repairOrder.value = normalizeRepairOrder(orderRecord)
 
@@ -470,7 +493,7 @@ async function loadPage() {
 }
 
 function addAmendment() {
-  if (!canAddAmendment.value) return
+  if (!canManage.value || !canAddAmendment.value) return
   router.push({
     name: 'repair-order-amendment-create',
     params: { repairOrderId: repairOrder.value.id },
@@ -485,7 +508,7 @@ function viewAmendment(amendment) {
 }
 
 function editAmendment(amendment) {
-  if (amendment.status !== 'Approval Pending') return
+  if (!canManage.value || amendment.status !== 'Approval Pending') return
   router.push({
     name: 'repair-order-amendment-edit',
     params: { repairOrderId: repairOrder.value.id, amendmentId: amendment.id },
@@ -493,6 +516,7 @@ function editAmendment(amendment) {
 }
 
 async function loadActiveAssignmentEmployees() {
+  if (!canViewEmployees.value) throw new Error('You do not have permission to view active employees.')
   const employees = []
   const pageSize = 100
   let expectedCount = 0
@@ -525,6 +549,7 @@ async function loadActiveAssignmentEmployees() {
 }
 
 async function loadAmendmentServiceHours(services) {
+  if (!canViewServices.value) throw new Error('You do not have permission to view service labor hours.')
   return Promise.all(services.map(async (service) => {
     if (!Number.isInteger(service.serviceId) || service.serviceId <= 0) {
       throw new Error(`The service ID is unavailable for ${service.name}.`)
@@ -539,12 +564,13 @@ async function loadAmendmentServiceHours(services) {
 }
 
 async function requestAccept(amendment) {
-  if (!amendment || amendment.status !== 'Approval Pending' || savingStatus.value) return
+  if (!canAccept.value || !amendment || amendment.status !== 'Approval Pending' || savingStatus.value) return
   const requestVersion = ++acceptRequestVersion
   pendingAccept.value = { ...amendment }
   assignmentEmployees.value = []
   assignmentError.value = ''
   acceptError.value = ''
+  assignmentUnavailableReason.value = ''
   serviceEmployeeAssignments.value = {}
   assignmentLoadingEmployees.value = true
   assignmentLoadingServices.value = true
@@ -562,6 +588,15 @@ async function requestAccept(amendment) {
     if (!details.services.length) {
       assignmentLoadingEmployees.value = false
       assignmentLoadingServices.value = false
+      return
+    }
+
+    if (!canAssignBeforeAccept.value) {
+      assignmentUnavailableReason.value = !canAssign.value
+        ? 'You do not have permission to assign employees. You can still accept this amendment; assignments can be added later from the amendment details page.'
+        : !canViewEmployees.value
+          ? 'You do not have permission to view active employees, so employees cannot be selected here. You can still accept this amendment; assignments can be added later from the amendment details page.'
+          : 'You do not have permission to view service labor hours, so employees cannot be assigned here. You can still accept this amendment; assignments can be added later from the amendment details page.'
       return
     }
 
@@ -603,6 +638,7 @@ function closeAcceptModal() {
   pendingAccept.value = null
   assignmentError.value = ''
   acceptError.value = ''
+  assignmentUnavailableReason.value = ''
   assignmentEmployees.value = []
   serviceEmployeeAssignments.value = {}
 }
@@ -619,6 +655,7 @@ function buildAssignmentPayload(amendment) {
 }
 
 async function confirmAccept() {
+  if (!canAccept.value) return
   const amendment = pendingAccept.value
   if (!amendment || savingStatus.value || assignmentLoading.value || !canConfirmAccept.value) return
   savingStatus.value = true

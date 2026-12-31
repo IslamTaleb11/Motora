@@ -101,7 +101,7 @@
                     <p class="font-mono text-lg font-semibold tabular-nums tracking-tight text-on-surface sm:text-xl">{{ timerDisplay(employee) }}</p>
                   </div>
                 </div>
-                <div class="flex shrink-0 flex-wrap justify-end gap-1.5">
+                <div v-if="canManageWorkSessions" class="flex shrink-0 flex-wrap justify-end gap-1.5">
                   <button v-if="employee.timerState === 'Not Started'" class="inline-flex h-9 items-center gap-1 rounded-lg bg-primary px-space-sm text-label-md font-semibold text-on-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60 sm:px-space-md" :disabled="employee.isSaving || !employee.id" type="button" @click="startWorkSession(employee)">
                     <span class="material-symbols-outlined text-[18px]">play_arrow</span>Start
                   </button>
@@ -133,7 +133,7 @@
         </article>
       </section>
 
-      <section class="mt-space-2xl space-y-space-md" aria-labelledby="amendment-services-title">
+      <section v-if="canViewAmendments" class="mt-space-2xl space-y-space-md" aria-labelledby="amendment-services-title">
         <header class="flex flex-col gap-space-xs sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h2 id="amendment-services-title" class="text-headline-lg font-semibold text-on-surface">Amendment Services &amp; Assigned Employees</h2>
@@ -195,7 +195,7 @@
                       <p class="text-label-sm text-secondary">{{ employee.workingStatus }}</p>
                       <p class="font-mono text-lg font-semibold tabular-nums text-on-surface">{{ timerDisplay(employee) }}</p>
                     </div>
-                    <div class="flex gap-1.5">
+                    <div v-if="canManageWorkSessions" class="flex gap-1.5">
                       <button v-if="employee.timerState === 'Not Started'" class="h-8 rounded-lg bg-primary px-space-sm text-label-sm font-semibold text-on-primary disabled:opacity-50" :disabled="employee.isSaving || !employee.id" type="button" @click="startWorkSession(employee)">Start</button>
                       <template v-else-if="employee.timerState === 'Working'">
                         <button class="h-8 rounded-lg bg-surface-container-high px-space-sm text-label-sm font-semibold text-on-surface disabled:opacity-50" :disabled="employee.isSaving || !employee.id" type="button" @click="pauseWorkSession(employee)">Pause</button>
@@ -217,7 +217,7 @@
     </template>
 
     <div
-      v-if="pendingStopConfirmation"
+      v-if="pendingStopConfirmation && canManageWorkSessions"
       class="fixed inset-0 z-[100] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm"
       role="alertdialog"
       aria-modal="true"
@@ -264,9 +264,11 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { getRepairOrderServices } from '../api/repairOrders.js'
 import {
   getRepairOrderAmendmentWorkSessions,
@@ -278,6 +280,13 @@ import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 import { workshopWallClockToUtc } from '../utils/dateTime.js'
 
 const route = useRoute()
+const { hasPermission, hasRole } = useCurrentUser()
+const canViewAmendments = computed(() => hasPermission(PERMISSIONS.RepairOrderAmendmentsView))
+const canViewWorkSessions = computed(() => hasPermission(PERMISSIONS.WorkSessionsView))
+// Role check keeps the controls visible for Admin/Manager even when a running
+// backend returns an older /users/me permission list without WorkSessionsManage.
+const canManageWorkSessions = computed(() =>
+  hasRole('Admin') || hasRole('Manager') || hasPermission(PERMISSIONS.WorkSessionsManage))
 const loading = ref(true)
 const error = ref('')
 const amendmentError = ref('')
@@ -389,7 +398,7 @@ function timerActionError(actionError) {
 }
 
 async function saveTimerAction(employee, workStatus, onSuccess) {
-  if (!employee.id || employee.isSaving) return false
+  if (!canManageWorkSessions.value || !employee.id || employee.isSaving) return false
   employee.timerError = ''
   employee.isSaving = true
   try {
@@ -423,6 +432,7 @@ function addLocalSession(employee) {
 }
 
 async function startWorkSession(employee) {
+  if (!canManageWorkSessions.value) return
   await saveTimerAction(employee, WorkStatus.InProgress, () => {
     addLocalSession(employee)
     employee.timerState = 'Working'
@@ -431,6 +441,7 @@ async function startWorkSession(employee) {
 }
 
 async function pauseWorkSession(employee) {
+  if (!canManageWorkSessions.value) return
   const session = latestSession(employee)
   if (!session || session.status !== 'Working') return
   await saveTimerAction(employee, WorkStatus.Paused, () => {
@@ -445,6 +456,7 @@ async function pauseWorkSession(employee) {
 }
 
 async function resumeWorkSession(employee) {
+  if (!canManageWorkSessions.value) return
   const session = latestSession(employee)
   if (!session || session.status !== 'Paused') return
   await saveTimerAction(employee, WorkStatus.InProgress, () => {
@@ -455,6 +467,7 @@ async function resumeWorkSession(employee) {
 }
 
 function requestStopConfirmation(employee) {
+  if (!canManageWorkSessions.value) return
   employee.timerError = ''
   pendingStopConfirmation.value = employee
 }
@@ -464,6 +477,7 @@ function cancelStopConfirmation() {
 }
 
 async function confirmStopWorkSession() {
+  if (!canManageWorkSessions.value) return
   const employee = pendingStopConfirmation.value
   if (!employee) return
   const stopped = await stopWorkSession(employee)
@@ -471,6 +485,7 @@ async function confirmStopWorkSession() {
 }
 
 async function stopWorkSession(employee) {
+  if (!canManageWorkSessions.value) return false
   const session = latestSession(employee)
   if (!session || session.status !== 'Working') return false
   return saveTimerAction(employee, WorkStatus.Completed, () => {
@@ -631,6 +646,10 @@ async function loadRepairOrderServices() {
 }
 
 async function loadAmendmentServices() {
+  if (!canViewAmendments.value) {
+    amendments.value = []
+    return
+  }
   const amendmentRecords = []
   let page = 1
   let pageCount = 1
@@ -676,7 +695,9 @@ async function loadAmendmentServices() {
         if (!Number.isInteger(assignmentId) || assignmentId <= 0) {
           throw new Error('The server returned an amendment assignment without a valid ID.')
         }
-        const sessions = await getRepairOrderAmendmentWorkSessions(assignmentId)
+        const sessions = canViewWorkSessions.value
+          ? await getRepairOrderAmendmentWorkSessions(assignmentId)
+          : []
         if (!Array.isArray(sessions)) throw new Error(`The server returned invalid work sessions for assignment ${assignmentId}.`)
         return mapAmendmentAssignment(employee, sessions)
       }))

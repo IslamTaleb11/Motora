@@ -1,4 +1,4 @@
-﻿using DataAccessLayer.Entities;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Repositories;
 using Shared.Enums;
 using System;

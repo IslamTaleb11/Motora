@@ -125,7 +125,7 @@ public class SupplierPartsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SupplierPartsManage)]
+    [Authorize(Policy = Permissions.SupplierPartsCreate)]
     public async Task<IActionResult> CreatePartAndLink([FromBody] CreatePartAndLinkDTO dto)
     {
         var result = await _service.CreatePartAndLinkAsync(dto);
@@ -140,7 +140,7 @@ public class SupplierPartsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SupplierPartsManage)]
+    [Authorize(Policy = Permissions.SupplierPartsLink)]
     public async Task<IActionResult> LinkExistingPart([FromBody] SupplierPartCreateDTO dto)
     {
         var result = await _service.LinkExistingPartAsync(dto);
@@ -175,7 +175,7 @@ public class SupplierPartsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SupplierPartsManage)]
+    [Authorize(Policy = Permissions.SupplierPartsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] SupplierPartUpdateDTO dto)
     {
         var result = await _service.UpdateAsync(id, dto);
@@ -195,7 +195,7 @@ public class SupplierPartsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SupplierPartsManage)]
+    [Authorize(Policy = Permissions.SupplierPartsDeactivate)]
     public async Task<IActionResult> Deactivate(int id)
     {
         var result = await _service.DeactivateAsync(id);
@@ -216,7 +216,7 @@ public class SupplierPartsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.SupplierPartsManage)]
+    [Authorize(Policy = Permissions.SupplierPartsReactivate)]
     public async Task<IActionResult> Reactivate(int id)
     {
         var result = await _service.ReactivateAsync(id);

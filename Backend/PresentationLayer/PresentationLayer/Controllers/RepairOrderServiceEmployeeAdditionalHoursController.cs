@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Shared.Enums;
+using PresentationLayer.Helpers;
 
 namespace PresentationLayer.Controllers
 {
@@ -36,9 +37,13 @@ namespace PresentationLayer.Controllers
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            var employeeId = int.Parse(User.FindFirst("employee_id")!.Value);
+            var employeeId = AuthenticatedUserClaims.GetEmployeeId(User);
+            if (!employeeId.HasValue)
+            {
+                return Unauthorized(new { Message = "Authenticated employee is required." });
+            }
 
-            var response = await _service.Create(request, employeeId);
+            var response = await _service.Create(request, employeeId.Value);
 
             return response switch
             {
@@ -86,7 +91,8 @@ namespace PresentationLayer.Controllers
         {
             if (!ModelState.IsValid) return BadRequest(ModelState);
 
-            return Ok(await _service.GetRequestsAsync(query));
+            return Ok(await _service.GetRequestsAsync(query,
+                GetOwnershipEmployeeId(), AuthenticatedUserClaims.GetUserId(User)));
         }
 
         [HttpGet("Statistics")]
@@ -100,8 +106,14 @@ namespace PresentationLayer.Controllers
         [Authorize(Policy = Permissions.ExtraHoursView)]
         public async Task<IActionResult> Statistics()
         {
-            return Ok(await _service.GetStatisticsAsync());
+            return Ok(await _service.GetStatisticsAsync(GetOwnershipEmployeeId(),
+                AuthenticatedUserClaims.GetUserId(User)));
         }
+
+        private int? GetOwnershipEmployeeId() =>
+            User.IsInRole(nameof(RoleEnum.Mechanic))
+                ? AuthenticatedUserClaims.GetEmployeeId(User)
+                : null;
 
     }
 }

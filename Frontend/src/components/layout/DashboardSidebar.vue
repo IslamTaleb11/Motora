@@ -5,7 +5,7 @@
   >
     <div class="flex min-h-0 flex-1 flex-col">
       <div class="flex h-16 items-center justify-between border-b border-outline-variant/30 px-space-lg">
-        <RouterLink to="/customers" class="flex items-center gap-space-sm" @click="closeMobile">
+        <RouterLink :to="brandTarget" class="flex items-center gap-space-sm" @click="closeMobile">
           <img alt="Motora logo" class="h-8 w-8 object-contain" src="/favicon.svg" />
           <div class="flex flex-col">
             <span class="text-headline-sm font-semibold leading-none tracking-tight text-on-surface">Motora</span>
@@ -89,6 +89,11 @@ const emit = defineEmits(['close'])
 const route = useRoute()
 const { hasPermission } = useCurrentUser()
 const navigationElement = ref(null)
+const brandTarget = computed(() => {
+  if (hasPermission(PERMISSIONS.DashboardView)) return '/dashboard'
+  if (hasPermission(PERMISSIONS.AccountViewOwnProfile)) return '/profile'
+  return '/access-denied'
+})
 
 const navigation = [
   { label: 'Dashboard', icon: 'dashboard', to: '/dashboard', permission: PERMISSIONS.DashboardView },
@@ -133,7 +138,7 @@ const navigation = [
       { label: 'Supplier Parts', to: '/parts/supplier-parts', permission: PERMISSIONS.SupplierPartsView },
       { label: 'Stock Movements', to: '/parts/stock-movements', permission: PERMISSIONS.StockMovementsView },
       { label: 'Part Purchases', to: '/parts/purchases', permission: PERMISSIONS.PartsPurchasesView },
-      { label: 'New Part Purchase', to: '/parts/purchases/new', permission: PERMISSIONS.PartsPurchasesManage },
+      { label: 'New Part Purchase', to: '/parts/purchases/new', permission: PERMISSIONS.PartsPurchasesCreate },
       { label: 'Suppliers', to: '/suppliers', permission: PERMISSIONS.SuppliersView },
     ],
   },
@@ -151,7 +156,7 @@ const navigation = [
     label: 'Administration',
     icon: 'admin_panel_settings',
     children: [
-      { label: 'My Profile', to: '/profile' },
+      { label: 'My Profile', to: '/profile', permission: PERMISSIONS.AccountViewOwnProfile },
       { label: 'Employees', to: '/employees', permission: PERMISSIONS.EmployeesView },
       { label: 'Employee Payroll', to: '/payroll', permission: PERMISSIONS.PayrollView },
       { label: 'Settings', to: '/settings', permission: PERMISSIONS.SettingsView },

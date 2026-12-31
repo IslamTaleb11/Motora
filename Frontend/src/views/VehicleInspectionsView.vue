@@ -15,11 +15,11 @@
         </p>
       </div>
       <div class="flex shrink-0 items-center gap-space-sm self-start md:self-auto">
-        <button class="flex h-9 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:opacity-50" type="button" :disabled="exporting" @click="exportRecords">
+        <button v-if="canExport" class="flex h-9 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:opacity-50" type="button" :disabled="exporting" @click="exportRecords">
           <span class="material-symbols-outlined text-headline-md text-secondary">file_download</span>
           {{ exporting ? 'Exporting...' : 'Export Records' }}
         </button>
-        <button class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary disabled:opacity-50" type="button" :disabled="lookupsLoading" @click="openCreate">
+        <button v-if="canCreate" class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary disabled:opacity-50" type="button" :disabled="lookupsLoading" @click="openCreate">
           <span class="material-symbols-outlined text-headline-md">add</span>
           {{ lookupsLoading ? 'Loading options...' : 'New Inspection' }}
         </button>
@@ -103,6 +103,8 @@
       <VehicleInspectionsTable
         :inspections="inspections"
         :loading="loading"
+        :can-manage="canEdit"
+        :can-status="canStatus"
         :page="page"
         :page-size="pageSize"
         :page-size-options="[8, 20, 50]"
@@ -135,7 +137,7 @@
                 </div>
               </div>
               <div class="flex shrink-0 items-center gap-1">
-                <button v-if="selectedInspection.status === 'pending' || selectedInspection.status === 'inProgress'" class="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 transition-colors hover:bg-emerald-50" type="button" title="Complete inspection" aria-label="Complete inspection" @click="askStatusChange(selectedInspection, 'completed')">
+                <button v-if="(selectedInspection.status === 'pending' || selectedInspection.status === 'inProgress') && canStatus" class="flex h-8 w-8 items-center justify-center rounded-lg text-emerald-700 transition-colors hover:bg-emerald-50" type="button" title="Complete inspection" aria-label="Complete inspection" @click="askStatusChange(selectedInspection, 'completed')">
                   <span class="material-symbols-outlined text-[18px]">check_circle</span>
                 </button>
                 <button class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container" type="button" aria-label="Close inspection details" @click="selectedInspection = null">
@@ -155,7 +157,7 @@
         </div>
       </Transition>
 
-      <div v-if="createOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-3 backdrop-blur-[2px] sm:p-6" @click.self="createOpen = false">
+      <div v-if="createOpen && canManage" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/40 p-3 backdrop-blur-[2px] sm:p-6" @click.self="createOpen = false">
         <section class="flex max-h-[calc(100vh-1.5rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-surface-container-lowest shadow-2xl sm:max-h-[calc(100vh-3rem)]" role="dialog" aria-modal="true" aria-labelledby="create-inspection-title">
           <header class="flex items-center justify-between border-b border-slate-200 bg-surface-container-low px-space-md py-space-md sm:px-space-xl">
             <div>
@@ -342,7 +344,7 @@
         </section>
       </div>
 
-      <div v-if="pendingConfirmation" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" role="presentation" @click.self="!statusSaving && (pendingConfirmation = null)">
+      <div v-if="pendingConfirmation && canStatus" class="fixed inset-0 z-[90] flex items-center justify-center bg-slate-900/40 p-4" role="presentation" @click.self="!statusSaving && (pendingConfirmation = null)">
         <section class="flex max-h-[calc(100vh-2rem)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-surface-container-lowest p-space-lg shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <div class="mb-space-md flex h-12 w-12 items-center justify-center rounded-xl" :class="pendingConfirmation.nextStatus === 'completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-error'">
             <span class="material-symbols-outlined text-2xl">{{ pendingConfirmation.nextStatus === 'completed' ? 'check_circle' : 'block' }}</span>
@@ -372,6 +374,8 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 import {
   currentYearInTimeZone,
@@ -404,6 +408,17 @@ import {
   searchVehicleInspections,
   updateVehicleInspection,
 } from '../api/vehicleInspections.js'
+const { hasPermission } = useCurrentUser()
+const canExport = computed(() => hasPermission(PERMISSIONS.InspectionsExport))
+const canCreate = computed(() => hasPermission(PERMISSIONS.InspectionsCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.InspectionsEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canStatus = computed(() => hasPermission(PERMISSIONS.InspectionsStatus))
+const canViewCheckIns = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsView))
+const canViewEmployees = computed(() => hasPermission(PERMISSIONS.EmployeesView))
+const canViewInspectionItems = computed(() => hasPermission(PERMISSIONS.InspectionItemsView))
+const canViewParts = computed(() => hasPermission(PERMISSIONS.PartsView))
+const canViewServices = computed(() => hasPermission(PERMISSIONS.ServicesView))
 const steps = ['Vehicle', 'Checklist', 'Parts', 'Services', 'Review']
 const mechanicColors = ['bg-primary-container', 'bg-secondary', 'bg-tertiary', 'bg-primary']
 const inspections = ref([])
@@ -831,6 +846,12 @@ function normalizeService(record) {
 }
 
 async function loadCheckInsPage(targetPage) {
+  if (!canViewCheckIns.value) {
+    checkIns.value = []
+    checkInTotalCount.value = 0
+    checkInsLoading.value = false
+    return
+  }
   const version = ++checkInRequestVersion.value
   checkInsLoading.value = true
   try {
@@ -850,6 +871,12 @@ async function loadCheckInsPage(targetPage) {
 }
 
 async function loadPartsPage(targetPage) {
+  if (!canViewParts.value) {
+    availableParts.value = []
+    partsTotalCount.value = 0
+    partsLoading.value = false
+    return
+  }
   const version = ++partsRequestVersion.value
   partsLoading.value = true
   try {
@@ -874,6 +901,12 @@ async function loadPartsPage(targetPage) {
 }
 
 async function loadServicesPage(targetPage) {
+  if (!canViewServices.value) {
+    availableServices.value = []
+    servicesTotalCount.value = 0
+    servicesLoading.value = false
+    return
+  }
   const version = ++servicesRequestVersion.value
   servicesLoading.value = true
   try {
@@ -906,26 +939,38 @@ async function loadLookups(force = false) {
   lookupError.value = ''
   lookupPromise = (async () => {
     const results = await Promise.allSettled([
-      loadCheckInsPage(checkInPage.value),
-      loadLookupPages(getInspectionMechanics, 'Page', 100),
-      loadLookupPages(getInspectionChecklistItems, 'Page', 100),
-      loadPartsPage(partsPage.value),
-      loadServicesPage(servicesPage.value),
+      canViewCheckIns.value ? loadCheckInsPage(checkInPage.value) : Promise.resolve(null),
+      canViewEmployees.value ? loadLookupPages(getInspectionMechanics, 'Page', 100) : Promise.resolve(null),
+      canViewInspectionItems.value ? loadLookupPages(getInspectionChecklistItems, 'Page', 100) : Promise.resolve(null),
+      canViewParts.value ? loadPartsPage(partsPage.value) : Promise.resolve(null),
+      canViewServices.value ? loadServicesPage(servicesPage.value) : Promise.resolve(null),
     ])
     const errors = []
-    try {
-      mechanics.value = lookupRecords(results[1], 'Mechanics')
-        .filter((employee) => String(field(employee, 'Role') || '').toLowerCase() === 'mechanic' && field(employee, 'IsActive') !== false)
-        .map((employee) => ({ id: Number(field(employee, 'Id')), name: field(employee, 'Name') || 'Mechanic' }))
-    } catch (error) { errors.push(error.message) }
-    try {
-      checklistItems.value = lookupRecords(results[2], 'Inspection items')
-        .filter((item) => field(item, 'IsActive') !== false)
-        .map((item) => ({ id: Number(field(item, 'Id')), name: field(item, 'Name') || 'Inspection item' }))
-      initializeChecklist(true)
-    } catch (error) { errors.push(error.message) }
-    for (const [index, label] of [[0, 'Check-ins'], [3, 'Parts'], [4, 'Services']]) {
-      if (results[index].status === 'rejected') errors.push(`${label}: ${errorMessage(results[index].reason)}`)
+    if (canViewEmployees.value) {
+      try {
+        mechanics.value = lookupRecords(results[1], 'Mechanics')
+          .filter((employee) => String(field(employee, 'Role') || '').toLowerCase() === 'mechanic' && field(employee, 'IsActive') !== false)
+          .map((employee) => ({ id: Number(field(employee, 'Id')), name: field(employee, 'Name') || 'Mechanic' }))
+      } catch (error) { errors.push(error.message) }
+    } else {
+      mechanics.value = []
+    }
+    if (canViewInspectionItems.value) {
+      try {
+        checklistItems.value = lookupRecords(results[2], 'Inspection items')
+          .filter((item) => field(item, 'IsActive') !== false)
+          .map((item) => ({ id: Number(field(item, 'Id')), name: field(item, 'Name') || 'Inspection item' }))
+        initializeChecklist(true)
+      } catch (error) { errors.push(error.message) }
+    } else {
+      checklistItems.value = []
+    }
+    for (const [index, label, allowed] of [
+      [0, 'Check-ins', canViewCheckIns.value],
+      [3, 'Parts', canViewParts.value],
+      [4, 'Services', canViewServices.value],
+    ]) {
+      if (allowed && results[index].status === 'rejected') errors.push(`${label}: ${errorMessage(results[index].reason)}`)
     }
     lookupError.value = errors.length ? `Some inspection options could not be loaded. ${errors.join(' ')}` : ''
     lookupsLoaded.value = errors.length === 0
@@ -1003,6 +1048,7 @@ function resetForm() {
 }
 
 function openCreate(step = 1) {
+  if (!canCreate.value) return
   resetForm()
   wizardStep.value = step
   createOpen.value = true
@@ -1010,6 +1056,7 @@ function openCreate(step = 1) {
 }
 
 async function editInspection(inspection) {
+  if (!canEdit.value) return
   formError.value = ''
   try {
     const result = await getVehicleInspection(inspection.id)
@@ -1056,6 +1103,7 @@ async function editInspection(inspection) {
 }
 
 function askStatusChange(inspection, nextStatus) {
+  if (!canStatus.value) return
   const confirmation = {
     inspection,
     nextStatus,
@@ -1067,6 +1115,7 @@ function askStatusChange(inspection, nextStatus) {
 }
 
 async function loadCompletionDetails(confirmation) {
+  if (!canStatus.value) return
   confirmation.detailsLoading = true
   confirmation.detailsError = ''
   try {
@@ -1082,7 +1131,7 @@ async function loadCompletionDetails(confirmation) {
 }
 
 async function confirmStatusChange() {
-  if (!pendingConfirmation.value || statusSaving.value) return
+  if (!canStatus.value || !pendingConfirmation.value || statusSaving.value) return
   const { inspection, nextStatus } = pendingConfirmation.value
   statusSaving.value = true
   try {
@@ -1182,6 +1231,7 @@ function buildRequest() {
 }
 
 async function advanceWizard() {
+  if (!(editingId.value ? canEdit.value : canCreate.value)) return
   formError.value = ''
   if (wizardStep.value < steps.length) {
     wizardStep.value += 1
@@ -1226,6 +1276,7 @@ async function advanceWizard() {
 }
 
 async function exportRecords() {
+  if (!canExport.value) return
   exporting.value = true
   try {
     await downloadCsv('/vehicle-inspections/export/csv', csvFileName('vehicle-inspections'))

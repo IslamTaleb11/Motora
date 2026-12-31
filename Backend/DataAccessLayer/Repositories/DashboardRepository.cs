@@ -1,4 +1,4 @@
-﻿using DataAccessLayer.Entities;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Models;
 using Microsoft.EntityFrameworkCore;
 using Shared.Enums;

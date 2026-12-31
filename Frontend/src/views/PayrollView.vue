@@ -9,10 +9,10 @@
         <button class="motora-secondary-button" type="button" @click="openPeriodModal">
           <span class="material-symbols-outlined text-[16px] text-primary">calendar_month</span>{{ pagePeriodLabel }}
         </button>
-        <button class="motora-primary-button" type="button" @click="openCalculateModal">
+        <button v-if="canManage" class="motora-primary-button" type="button" @click="openCalculateModal">
           <span class="material-symbols-outlined text-[16px]">calculate</span>Calculate Payroll
         </button>
-        <button class="motora-secondary-button" type="button" @click="exportCsv">
+        <button v-if="canExport" class="motora-secondary-button" type="button" @click="exportCsv">
           <span class="material-symbols-outlined text-[16px]">file_download</span>Export CSV
         </button>
       </template>
@@ -36,7 +36,7 @@
     </div>
 
     <div class="mb-space-2xl grid grid-cols-1 items-start gap-space-lg xl:grid-cols-12">
-      <section class="overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm xl:col-span-8" aria-label="Employee payroll table">
+      <section class="overflow-hidden rounded-xl bg-surface-container-lowest shadow-sm" :class="canManagePayments && canViewPaymentMethods ? 'xl:col-span-8' : 'xl:col-span-12'" aria-label="Employee payroll table">
         <div class="flex flex-col gap-space-sm p-space-md sm:flex-row sm:items-center sm:justify-between">
           <label class="relative w-full sm:max-w-md">
             <span class="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-outline">search</span>
@@ -93,7 +93,7 @@
                   </span>
                 </td>
                 <td class="px-space-md py-3 text-right">
-                  <button v-if="employee.status === 'Unpaid'" class="ml-auto inline-flex h-8 items-center gap-1 rounded-lg bg-primary-container px-space-sm text-label-sm font-semibold text-on-primary" type="button" @click.stop="selectEmployee(employee)">
+                  <button v-if="employee.status === 'Unpaid' && canManagePayments && canViewPaymentMethods" class="ml-auto inline-flex h-8 items-center gap-1 rounded-lg bg-primary-container px-space-sm text-label-sm font-semibold text-on-primary" type="button" @click.stop="selectEmployee(employee)">
                     <span class="material-symbols-outlined text-[15px]">send_money</span>Pay Full
                   </button>
                   <button v-else class="ml-auto inline-flex h-8 items-center gap-1 rounded text-primary px-space-sm text-label-sm" type="button" @click.stop="openSlipForEmployee(employee)">
@@ -124,7 +124,7 @@
         </footer>
       </section>
 
-      <aside class="xl:col-span-4">
+      <aside v-if="canManagePayments && canViewPaymentMethods" class="xl:col-span-4">
         <div class="sticky top-20 overflow-hidden rounded-xl bg-surface-container-lowest shadow-md">
           <header class="flex items-start justify-between bg-surface-container-low/60 p-space-md">
             <div>
@@ -165,7 +165,7 @@
             <label><span class="mb-1 block text-label-md text-on-surface">Internal Accounting Notes <span class="font-normal text-outline">(optional)</span></span><textarea v-model="paymentNotes" class="w-full rounded bg-surface-container-low p-2.5 text-body-sm focus:outline-none focus:ring-2 focus:ring-primary/20" rows="2" placeholder="Add a note (optional)"></textarea></label>
             <div class="flex items-start gap-2 rounded bg-surface-container-high/60 p-space-sm"><span class="material-symbols-outlined mt-0.5 text-[16px] text-primary">lock_clock</span><span class="text-[11px] leading-tight text-on-surface-variant"><strong>Immutable fiscal record:</strong> Once confirmed, this payment voucher cannot be deleted.</span></div>
             <div class="pt-space-xs">
-              <button class="h-9 w-full rounded-lg bg-primary-container text-label-lg font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="selectedEmployee.status === 'Paid' || submitting">{{ submitting ? 'Processing...' : `Confirm Full (${money(selectedEmployee.net)})` }}</button>
+              <button class="h-9 w-full rounded-lg bg-primary-container text-label-lg font-semibold text-on-primary disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="selectedEmployee.status === 'Paid' || submitting || !canManagePayments || !canViewPaymentMethods">{{ submitting ? 'Processing...' : `Confirm Full (${money(selectedEmployee.net)})` }}</button>
             </div>
           </form>
         </div>
@@ -305,7 +305,7 @@
     </Teleport>
 
     <Teleport to="body">
-      <div v-if="calculateModalOpen" class="fixed inset-0 z-[100] flex items-center justify-center bg-inverse-surface/40 p-space-md backdrop-blur-[2px]" @click.self="closeCalculateModal">
+      <div v-if="calculateModalOpen && canManage" class="fixed inset-0 z-[100] flex items-center justify-center bg-inverse-surface/40 p-space-md backdrop-blur-[2px]" @click.self="closeCalculateModal">
         <section class="w-full max-w-md rounded-xl bg-surface-container-lowest shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="calculate-payroll-title">
           <header class="flex items-start justify-between border-b border-outline-variant/30 p-space-lg">
             <div>
@@ -476,7 +476,7 @@
               </div>
             </footer>
           </section>
-          <footer class="flex flex-col gap-space-sm border-t border-outline-variant/30 pt-space-md">
+          <footer v-if="canManage" class="flex flex-col gap-space-sm border-t border-outline-variant/30 pt-space-md">
             <p class="text-body-sm text-on-surface-variant">
               Finalizing creates payroll details for {{ calculatedPeriodLabel }}.
             </p>
@@ -507,6 +507,15 @@ import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 import PageHeader from '../components/ui/PageHeader.vue'
 import { formatDateTime as formatConfiguredDateTime, nowDateParts, todayDateKey } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
+
+const { hasPermission } = useCurrentUser()
+const canView = computed(() => hasPermission(PERMISSIONS.PayrollView))
+const canManage = computed(() => hasPermission(PERMISSIONS.PayrollManage))
+const canExport = computed(() => hasPermission(PERMISSIONS.PayrollExport))
+const canManagePayments = computed(() => hasPermission(PERMISSIONS.EmployeePaymentsManage))
+const canViewPaymentMethods = computed(() => hasPermission(PERMISSIONS.PaymentMethodsView))
 
 const employees = ref([
   { name: 'Marco Silva', code: 'EMP-0102', position: 'Master Technician', model: 'Flat Rate', ro: 4250, base: 0, bonus: 420, deductions: 80, net: 4590, status: 'Unpaid', bay: 'Bay #02 & #03', avatarClass: 'bg-primary-container text-on-primary' },
@@ -631,9 +640,10 @@ watch(payrollTableSearch, () => {
 })
 
 onMounted(() => {
+  if (!canView.value) return
   loadPagePayrollDetails(1)
   loadPayrollStatistics()
-  loadPaymentMethods()
+  if (canManagePayments.value && canViewPaymentMethods.value) loadPaymentMethods()
 })
 
 onBeforeUnmount(() => {
@@ -648,6 +658,7 @@ function money(value) {
   return formatConfiguredCurrency(Number(value || 0))
 }
 function openCalculateModal() {
+  if (!canManage.value) return
   selectedMonth.value = pagePeriodMonth.value
   selectedYear.value = pagePeriodYear.value
   calculateError.value = ''
@@ -684,6 +695,10 @@ function payrollPeriodEndKey(year, month) {
   return `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
 }
 async function calculatePayroll() {
+  if (!canManage.value) {
+    calculateError.value = 'You do not have permission to calculate payroll.'
+    return
+  }
   calculateError.value = ''
   const periodStart = payrollPeriodStartKey(selectedYear.value, selectedMonth.value)
   const periodEnd = payrollPeriodEndKey(selectedYear.value, selectedMonth.value)
@@ -727,7 +742,7 @@ async function calculatePayroll() {
   }
 }
 async function finalizeCalculatedPayroll() {
-  if (finalizing.value || payrollFinalized.value || !calculationEmployees.value.length) return
+  if (!canManage.value || finalizing.value || payrollFinalized.value || !calculationEmployees.value.length) return
   finalizing.value = true
   finalizeError.value = ''
   try {
@@ -763,6 +778,10 @@ function payrollApiMessage(error) {
     || 'Unable to load payroll details.'
 }
 async function loadPayrollStatistics() {
+  if (!canView.value) {
+    statisticsLoading.value = false
+    return
+  }
   const requestId = ++statisticsRequestId
   statisticsLoading.value = true
   statisticsError.value = ''
@@ -814,6 +833,10 @@ function normalizePayrollDetail(record) {
   }
 }
 async function loadPagePayrollDetails(page = 1, status = payrollTableStatus.value) {
+  if (!canView.value) {
+    payrollTableLoading.value = false
+    return
+  }
   const requestId = ++payrollTableRequestId
   payrollTablePage.value = page
   payrollTableStatus.value = status
@@ -867,6 +890,10 @@ async function loadPagePayrollDetails(page = 1, status = payrollTableStatus.valu
   }
 }
 async function loadPayrollDetails(page = 1, status = detailsStatus.value) {
+  if (!canView.value) {
+    detailsLoading.value = false
+    return
+  }
   if (!calculatedYear.value || !calculatedMonth.value) return
   const requestId = ++detailsRequestId
   detailsPage.value = page
@@ -909,6 +936,13 @@ function selectEmployee(employee) {
   selectedEmployee.value = employee
 }
 async function loadPaymentMethods() {
+  if (!canViewPaymentMethods.value || !canManagePayments.value) {
+    paymentMethods.value = []
+    selectedPaymentMethodId.value = null
+    paymentMethodsLoading.value = false
+    paymentMethodsError.value = ''
+    return
+  }
   paymentMethodsLoading.value = true
   paymentMethodsError.value = ''
   try {
@@ -934,6 +968,10 @@ async function loadPaymentMethods() {
   }
 }
 async function confirmPayment() {
+  if (!canManagePayments.value || !canViewPaymentMethods.value) {
+    toast.error('You do not have permission to record employee payments.')
+    return
+  }
   if (!selectedEmployee.value || selectedEmployee.value.status === 'Paid' || submitting.value) return
   if (!selectedEmployee.value.payrollDetailId) {
     toast.error('Select a payroll record before confirming payment.')
@@ -1128,6 +1166,7 @@ function printSlip() {
   }, 250)
 }
 async function exportCsv() {
+  if (!canExport.value) return
   const periodStart = `${pagePeriodYear.value}-${String(pagePeriodMonth.value).padStart(2, '0')}-01`
   try {
     await downloadCsv('/payroll-details/export/csv', csvFileName('payroll-details'), { periodStart })

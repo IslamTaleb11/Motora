@@ -19,10 +19,10 @@
         <p class="mt-0.5 text-body-lg text-secondary">Manage workshop bookings, bay availability, and customer arrivals.</p>
       </div>
       <div class="flex shrink-0 items-center gap-space-sm self-start sm:self-auto">
-        <button class="flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low" type="button" @click="exportCsv">
+        <button v-if="canExport" class="flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low" type="button" @click="exportCsv">
           <span class="material-symbols-outlined text-headline-md text-secondary">file_download</span>Export CSV
         </button>
-        <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container" type="button" @click="openCreate">
+        <button v-if="canCreate" class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container" type="button" @click="openCreate">
           <span class="material-symbols-outlined text-headline-md">add</span>New Appointment
         </button>
       </div>
@@ -94,7 +94,7 @@
                 <td class="whitespace-nowrap px-space-md py-3">{{ appointment.isActive ? 'Yes' : 'No' }}</td>
                 <td class="whitespace-nowrap px-space-md py-3 text-right last:pr-space-lg">
                   <button class="rounded-lg p-1.5 text-secondary transition-colors hover:bg-surface-container hover:text-primary" type="button" :aria-label="`View ${appointment.id}`" title="View appointment" @click="selectedAppointment = appointment"><span class="material-symbols-outlined text-headline-md">visibility</span></button>
-                  <button class="rounded-lg p-1.5 text-secondary transition-colors hover:bg-surface-container hover:text-primary" type="button" :aria-label="`Edit ${appointment.id}`" title="Edit appointment" @click="openEdit(appointment)"><span class="material-symbols-outlined text-headline-md">edit_calendar</span></button>
+                  <button v-if="canEdit" class="rounded-lg p-1.5 text-secondary transition-colors hover:bg-surface-container hover:text-primary" type="button" :aria-label="`Edit ${appointment.id}`" title="Edit appointment" @click="openEdit(appointment)"><span class="material-symbols-outlined text-headline-md">edit_calendar</span></button>
                 </td>
               </tr>
             </tbody>
@@ -145,7 +145,7 @@
       </div>
     </div>
 
-    <div v-if="formOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="appointment-form-title" @click.self="closeForm">
+    <div v-if="formOpen && canManage" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="appointment-form-title" @click.self="closeForm">
       <section class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-2xl">
         <header class="flex items-center justify-between gap-space-md border-b border-outline-variant/30 bg-surface-container-low p-space-lg">
           <div><h2 id="appointment-form-title" class="text-headline-md font-semibold text-on-surface">{{ editingId ? 'Edit Appointment' : 'New Customer Appointment' }}</h2><p class="mt-0.5 text-body-sm text-secondary">Enter customer, vehicle, and booking details.</p></div>
@@ -157,6 +157,7 @@
             <div class="sm:col-span-2">
               <p class="mb-1.5 text-label-md font-semibold text-on-surface">Customer *</p>
               <AppointmentCustomerPicker
+                v-if="canViewCustomers"
                 :model-value="selectedCustomer"
                 :initial-search="editingCustomerName"
                 :initial-selection-name="editingCustomerName"
@@ -264,7 +265,7 @@
         </div>
         <footer class="flex justify-end gap-space-sm border-t border-outline-variant/30 bg-surface-container-low p-space-md">
           <button class="h-9 rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface hover:bg-surface-container" type="button" @click="selectedAppointment = null">Close</button>
-          <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary hover:bg-primary-container" type="button" @click="openEdit(selectedAppointment)"><span class="material-symbols-outlined text-headline-sm">edit</span>Edit appointment</button>
+          <button v-if="canManage" class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary hover:bg-primary-container" type="button" @click="openEdit(selectedAppointment)"><span class="material-symbols-outlined text-headline-sm">edit</span>Edit appointment</button>
         </footer>
       </section>
     </div>
@@ -277,6 +278,8 @@ import AppointmentCustomerPicker from '../components/customers/AppointmentCustom
 import http from '../api/http.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { downloadCsv } from '../utils/downloadCsv.js'
 import {
   addDaysToDateKey,
@@ -291,6 +294,14 @@ import {
   workshopWallClockToUtc,
 } from '../utils/dateTime.js'
 
+const { hasPermission } = useCurrentUser()
+const canExport = computed(() => hasPermission(PERMISSIONS.AppointmentsExport))
+const canCreate = computed(() => hasPermission(PERMISSIONS.AppointmentsCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.AppointmentsEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canViewCustomers = computed(() => hasPermission(PERMISSIONS.CustomersView))
+const canViewCustomerVehicles = computed(() => hasPermission(PERMISSIONS.CustomerVehiclesView))
+const canViewComplaints = computed(() => hasPermission(PERMISSIONS.CustomerComplaintsView))
 const today = computed(() => todayDateKey())
 const vehiclePageSize = 4
 const complaintsPageSize = 100
@@ -438,6 +449,7 @@ function resetForm() {
 }
 
 function openCreate() {
+  if (!canManage.value) return
   editingId.value = ''
   formError.value = ''
   editingCustomerName.value = ''
@@ -447,6 +459,7 @@ function openCreate() {
 }
 
 function openEdit(appointment) {
+  if (!canManage.value) return
   selectedAppointment.value = null
   editingId.value = appointment.id
   formError.value = ''
@@ -514,7 +527,7 @@ function showFormError(message) {
 }
 
 async function saveAppointment() {
-  if (savingAppointment.value) return
+  if (!(editingId.value ? canEdit.value : canCreate.value) || savingAppointment.value) return
   const customer = selectedCustomer.value
   const vehicle = vehicles.value.find((item) => String(item.id) === form.vehicleId)
   const selectedComplaints = complaints.value.filter((item) => form.complaintIds.includes(String(item.id)))
@@ -824,6 +837,13 @@ function changeVehiclePage(offset) {
 }
 
 async function loadCustomerVehicles(preselectedVehicle = null) {
+  if (!canViewCustomerVehicles.value) {
+    vehicles.value = []
+    vehiclesLoading.value = false
+    vehiclesError.value = ''
+    vehiclesHasNext.value = false
+    return
+  }
   const requestId = ++vehiclesRequestId
   const customerId = form.customerId
   form.vehicleId = preselectedVehicle ? String(preselectedVehicle.id) : ''
@@ -871,6 +891,12 @@ async function loadCustomerVehicles(preselectedVehicle = null) {
 }
 
 async function loadComplaints() {
+  if (!canViewComplaints.value) {
+    complaints.value = []
+    complaintsLoading.value = false
+    complaintsError.value = ''
+    return
+  }
   const requestId = ++complaintsRequestId
   complaintsLoading.value = true
   complaintsError.value = ''
@@ -905,6 +931,7 @@ async function loadComplaints() {
 }
 
 async function exportCsv() {
+  if (!canExport.value) return
   try {
     await downloadCsv('/appointments/export/csv', 'appointments.csv')
     toast.success('Appointments exported')

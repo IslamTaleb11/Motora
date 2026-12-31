@@ -35,7 +35,10 @@ public sealed class EmployeesController : ControllerBase
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        return Ok(await _service.GetManagementPageAsync(request));
+        var employeeId = User.IsInRole(nameof(RoleEnum.Mechanic))
+            ? AuthenticatedUserClaims.GetEmployeeId(User)
+            : null;
+        return Ok(await _service.GetManagementPageAsync(request, employeeId));
     }
 
     [HttpGet("export/csv")]
@@ -93,7 +96,10 @@ public sealed class EmployeesController : ControllerBase
         if (id <= 0)
             return BadRequest(new { Message = "Employee ID must be greater than zero." });
 
-        var employee = await _service.GetManagementByIdAsync(id);
+        var employeeId = User.IsInRole(nameof(RoleEnum.Mechanic))
+            ? AuthenticatedUserClaims.GetEmployeeId(User)
+            : null;
+        var employee = await _service.GetManagementByIdAsync(id, employeeId);
         return employee is null
             ? NotFound(new { Message = "Employee not found." })
             : Ok(employee);
@@ -107,7 +113,7 @@ public sealed class EmployeesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.EmployeesManage)]
+    [Authorize(Policy = Permissions.EmployeesCreate)]
     public async Task<IActionResult> Create([FromBody] CreateEmployeeRequest request)
     {
         if (!ModelState.IsValid)
@@ -133,7 +139,7 @@ public sealed class EmployeesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.EmployeesManage)]
+    [Authorize(Policy = Permissions.EmployeesEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateEmployeeRequest request)
     {
         if (id <= 0)
@@ -161,7 +167,7 @@ public sealed class EmployeesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.EmployeesManage)]
+    [Authorize(Policy = Permissions.EmployeesEdit)]
     public async Task<IActionResult> Activate(int id)
     {
         var result = await _service.ActivateAsync(id);
@@ -181,7 +187,7 @@ public sealed class EmployeesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.EmployeesManage)]
+    [Authorize(Policy = Permissions.EmployeesEdit)]
     public async Task<IActionResult> Deactivate(int id)
     {
         var result = await _service.DeactivateAsync(id);

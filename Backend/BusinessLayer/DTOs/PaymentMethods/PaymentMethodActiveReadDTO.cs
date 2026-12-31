@@ -1,4 +1,4 @@
-﻿namespace BusinessLayer.DTOs.PaymentMethods;
+namespace BusinessLayer.DTOs.PaymentMethods;
 
 public class PaymentMethodActiveReadDTO
 {

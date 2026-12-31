@@ -1,4 +1,4 @@
-﻿namespace BusinessLayer.DTOs.Dashboard;
+namespace BusinessLayer.DTOs.Dashboard;
 
 public class RepairOperationsStatisticsDTO
 {

@@ -1,4 +1,4 @@
-﻿using DataAccessLayer.Entities;
+using DataAccessLayer.Entities;
 using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;

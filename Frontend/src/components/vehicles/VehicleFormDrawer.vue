@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-60 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="vehicle-drawer-title">
+  <div v-if="open && canSave" class="fixed inset-0 z-60 flex justify-end" role="dialog" aria-modal="true" aria-labelledby="vehicle-drawer-title">
     <button class="absolute inset-0 bg-inverse-surface/30 backdrop-blur-sm" aria-label="Close drawer" type="button" @click="$emit('close')"></button>
     <form class="relative z-10 flex h-full w-full max-w-lg flex-col bg-surface-container-lowest shadow-2xl" @submit.prevent="saveVehicle">
       <div class="flex items-start justify-between gap-4 bg-surface-container-low p-space-xl">
@@ -56,12 +56,12 @@
             <span>{{ vehicleOwnersError }}</span>
             <button class="shrink-0 rounded bg-surface-container-lowest px-space-sm py-1 text-label-md text-on-surface" type="button" @click="loadVehicleOwners">Retry</button>
           </div>
-          <CustomerPicker v-if="!vehicleOwnersLoading && !vehicleOwnersError" :model-value="selectedCustomers" @update:model-value="selectedCustomers = $event" />
+          <CustomerPicker v-if="canViewCustomers && !vehicleOwnersLoading && !vehicleOwnersError" :model-value="selectedCustomers" @update:model-value="selectedCustomers = $event" />
         </fieldset>
       </div>
       <div class="flex shrink-0 items-center justify-between gap-space-md bg-surface-container-low p-space-lg">
         <button class="h-9 rounded-lg bg-surface-container-lowest px-space-lg text-label-lg text-on-surface hover:bg-surface-container" type="button" @click="$emit('close')">Cancel</button>
-        <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-xl text-label-lg font-medium text-on-primary shadow-sm hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="vehicleSaving || vehicleDetailsLoading || Boolean(vehicleDetailsError) || vehicleOptionsLoading || Boolean(vehicleOptionsError) || (!isCreating && (vehicleOwnersLoading || Boolean(vehicleOwnersError))) || !vehicleCompanies.length || !vehicleModels.length || !vehicleTypes.length || !fuelTypes.length"><span class="material-symbols-outlined text-headline-md" :class="{ 'animate-spin': vehicleSaving }">{{ vehicleSaving ? 'progress_activity' : 'check' }}</span>{{ vehicleSaving ? 'Saving...' : isCreating ? 'Create Vehicle' : 'Save Changes' }}</button>
+        <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-xl text-label-lg font-medium text-on-primary shadow-sm hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="!canSave || vehicleSaving || vehicleDetailsLoading || Boolean(vehicleDetailsError) || vehicleOptionsLoading || Boolean(vehicleOptionsError) || (!isCreating && (vehicleOwnersLoading || Boolean(vehicleOwnersError))) || !vehicleCompanies.length || !vehicleModels.length || !vehicleTypes.length || !fuelTypes.length"><span class="material-symbols-outlined text-headline-md" :class="{ 'animate-spin': vehicleSaving }">{{ vehicleSaving ? 'progress_activity' : 'check' }}</span>{{ vehicleSaving ? 'Saving...' : isCreating ? 'Create Vehicle' : 'Save Changes' }}</button>
       </div>
     </form>
   </div>
@@ -72,12 +72,18 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import http from '../../api/http.js'
 import { toErrorMessage } from '../../api/auth.js'
 import { toast } from '../../composables/useToast.js'
+import { useCurrentUser } from '../../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../../permissions.js'
 import CustomerPicker from '../customers/CustomerPicker.vue'
 import { useGeneralSettingsStore } from '../../stores/generalSettings.js'
 import { currentYearInTimeZone } from '../../utils/dateTime.js'
 
 const generalSettings = useGeneralSettingsStore()
 const distanceUnit = computed(() => generalSettings.distanceUnit)
+const { hasPermission } = useCurrentUser()
+const canCreateVehicles = computed(() => hasPermission(PERMISSIONS.CustomerVehiclesCreate))
+const canManageVehicles = computed(() => hasPermission(PERMISSIONS.VehiclesEdit))
+const canViewCustomers = computed(() => hasPermission(PERMISSIONS.CustomersView))
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -89,6 +95,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'saved', 'options-loaded'])
+const canSave = computed(() => (props.isCreating ? canCreateVehicles.value : canManageVehicles.value))
 const vehicleForm = reactive({
   companyId: '',
   modelId: '',
@@ -401,6 +408,7 @@ function populateFormFromVehicle(vehicle) {
 }
 
 async function initializeForm() {
+  if (!canSave.value) return
   const currentInitializationId = ++initializationId
   ownersRequestId += 1
   detailsRequestId += 1
@@ -517,7 +525,7 @@ async function loadVehicleDetails(id) {
 }
 
 async function saveVehicle() {
-  if (vehicleSaving.value) return
+  if (!canSave.value || vehicleSaving.value) return
   const company = vehicleCompanies.value.find((option) => String(optionId(option, 'company')) === String(vehicleForm.companyId))
   const model = vehicleModels.value.find((option) => String(optionId(option, 'model')) === String(vehicleForm.modelId))
   const selectedFuels = fuelTypes.value.filter((option) => vehicleForm.fuelTypeIds.includes(String(optionId(option, 'fuel'))))

@@ -73,7 +73,7 @@ public class CustomerComplaintsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomerComplaintsManage)]
+    [Authorize(Policy = Permissions.CustomerComplaintsCreate)]
     public async Task<IActionResult> Create([FromBody] CustomerComplaintCreateDTO dto)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -172,7 +172,7 @@ public class CustomerComplaintsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomerComplaintsManage)]
+    [Authorize(Policy = Permissions.CustomerComplaintsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] CustomerComplaintUpdateDTO dto)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -191,7 +191,7 @@ public class CustomerComplaintsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomerComplaintsManage)]
+    [Authorize(Policy = Permissions.CustomerComplaintsEdit)]
     public async Task<IActionResult> Inactivate(int id)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid id" });
@@ -208,7 +208,7 @@ public class CustomerComplaintsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomerComplaintsManage)]
+    [Authorize(Policy = Permissions.CustomerComplaintsEdit)]
     public async Task<IActionResult> Activate(int id)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid id" });

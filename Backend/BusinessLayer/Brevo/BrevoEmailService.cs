@@ -1,4 +1,4 @@
-ï»¿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -34,11 +34,11 @@ namespace BusinessLayer.Brevo
 
         {verifyLink}
 
-        Once your email is verified, youâ€™ll be able to log in and start using {_fromName}.
+        Once your email is verified, you’ll be able to log in and start using {_fromName}.
 
         This verification link expires in 24 hours.
 
-        If you didnâ€™t create an account with {_fromName}, you can safely ignore this email. No action is needed.
+        If you didn’t create an account with {_fromName}, you can safely ignore this email. No action is needed.
 
         Thanks,
         The {_fromName} Team
@@ -52,7 +52,7 @@ namespace BusinessLayer.Brevo
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <meta name="color-scheme" content="light">
             <meta name="supported-color-schemes" content="light">
-            <title>Verify your email â€” {{_fromName}}</title>
+            <title>Verify your email — {{_fromName}}</title>
             <style>
                 @media only screen and (max-width: 520px) {
                     .container { width: 100% !important; }
@@ -99,7 +99,7 @@ namespace BusinessLayer.Brevo
                                         </table>
                                     </div>
 
-                                    <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:#6b7280;text-align:center;">Once your email is verified, youâ€™ll be able to log in and start using {{_fromName}}.</p>
+                                    <p style="margin:0 0 28px;font-size:14px;line-height:1.6;color:#6b7280;text-align:center;">Once your email is verified, you’ll be able to log in and start using {{_fromName}}.</p>
 
                                     <!-- Expiration notice -->
                                     <table role="presentation" cellspacing="0" cellpadding="0" border="0" width="100%" style="margin:0 0 26px;">
@@ -113,7 +113,7 @@ namespace BusinessLayer.Brevo
                                     </table>
 
                                     <!-- Security note -->
-                                    <p style="margin:0;font-size:14px;line-height:1.6;color:#6b7280;">If you didnâ€™t create an account with {{_fromName}}, you can safely ignore this email. No action is needed.</p>
+                                    <p style="margin:0;font-size:14px;line-height:1.6;color:#6b7280;">If you didn’t create an account with {{_fromName}}, you can safely ignore this email. No action is needed.</p>
                                 </td>
                             </tr>
 

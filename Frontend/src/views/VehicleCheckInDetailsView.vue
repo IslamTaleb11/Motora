@@ -46,12 +46,12 @@
             </span>
           </div>
           <div class="flex shrink-0 items-center gap-space-sm">
-            <button class="flex h-9 shrink-0 items-center gap-space-xs whitespace-nowrap rounded bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-50" type="button" @click="openEdit">
+            <button v-if="canManage" class="flex h-9 shrink-0 items-center gap-space-xs whitespace-nowrap rounded bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-50" type="button" @click="openEdit">
               <span class="material-symbols-outlined text-[18px] text-secondary">edit</span>
               <span>Edit Check-In</span>
             </button>
             <button
-              v-if="status !== 3 && status !== 2"
+              v-if="status !== 3 && status !== 2 && canManage"
               class="flex h-9 shrink-0 items-center gap-space-xs whitespace-nowrap rounded bg-primary px-space-md text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50"
               type="button"
               :disabled="Boolean(actionLoading)"
@@ -92,7 +92,7 @@
                 <span class="material-symbols-outlined text-[20px] text-primary">directions_car</span>
                 <h2 class="text-headline-sm font-semibold text-on-surface">Vehicle Information</h2>
               </div>
-              <RouterLink v-if="vehicleId" class="flex items-center gap-0.5 text-label-md text-primary hover:underline" :to="`/vehicles/${vehicleId}`">
+              <RouterLink v-if="vehicleId && canViewVehicles" class="flex items-center gap-0.5 text-label-md text-primary hover:underline" :to="`/vehicles/${vehicleId}`">
                 <span>View Vehicle Details</span>
                 <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
               </RouterLink>
@@ -140,7 +140,7 @@
                 <span class="material-symbols-outlined text-[20px] text-primary">person</span>
                 <h2 class="text-headline-sm font-semibold text-on-surface">Customer Information</h2>
               </div>
-              <RouterLink v-if="customerId" class="flex items-center gap-0.5 text-label-md text-primary hover:underline" :to="`/customers/${customerId}`">
+              <RouterLink v-if="customerId && canViewCustomers" class="flex items-center gap-0.5 text-label-md text-primary hover:underline" :to="`/customers/${customerId}`">
                 <span>View Customer Profile</span>
                 <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
               </RouterLink>
@@ -251,7 +251,7 @@
                 <span class="material-symbols-outlined text-[20px] text-secondary">sticky_note_2</span>
                 <h2 class="text-headline-sm font-semibold text-on-surface">Intake &amp; Condition Notes</h2>
               </div>
-              <button class="flex items-center gap-1 text-label-md text-secondary transition-colors hover:text-on-surface" type="button" @click="openEdit">
+              <button v-if="canManage" class="flex items-center gap-1 text-label-md text-secondary transition-colors hover:text-on-surface" type="button" @click="openEdit">
                 <span class="material-symbols-outlined text-[16px]">edit</span>
                 <span>Edit Notes</span>
               </button>
@@ -268,7 +268,7 @@
                 <span class="material-symbols-outlined text-[20px] text-primary">photo_library</span>
                 <h2 class="text-headline-sm font-semibold text-on-surface">Damage Photos ({{ photos.length }})</h2>
               </div>
-              <button class="flex items-center gap-1 text-label-md text-primary transition-colors hover:text-primary-container" type="button" @click="openEdit">
+              <button v-if="canManage" class="flex items-center gap-1 text-label-md text-primary transition-colors hover:text-primary-container" type="button" @click="openEdit">
                 <span class="material-symbols-outlined text-[16px]">add_a_photo</span>
                 <span>Manage Photos</span>
               </button>
@@ -346,7 +346,7 @@
             </div>
             <div class="flex flex-col gap-space-sm">
               <button
-                v-if="status !== 3 && status !== 2"
+                v-if="status !== 3 && status !== 2 && canManage"
                 class="flex h-9 w-full items-center justify-center gap-space-xs rounded bg-primary text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50"
                 type="button"
                 :disabled="Boolean(actionLoading)"
@@ -356,6 +356,7 @@
                 <span>Mark as Completed</span>
               </button>
               <button
+                v-if="canManage"
                 class="flex h-9 w-full items-center justify-center gap-space-xs rounded bg-surface-container-low text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-high"
                 type="button"
                 @click="openEdit"
@@ -372,7 +373,7 @@
                 <span>Print Check-In Slip</span>
               </button>
               <button
-                v-if="status !== 2"
+                v-if="status !== 2 && canManage"
                 class="flex h-9 w-full items-center justify-center gap-space-xs rounded bg-surface-container-low text-label-lg text-error shadow-sm transition-colors hover:bg-error-container/50 disabled:cursor-not-allowed disabled:opacity-50"
                 type="button"
                 :disabled="Boolean(actionLoading)"
@@ -406,14 +407,14 @@
 
     <!-- Edit check-in modal (same component as the list view) -->
     <CheckInFormModal
-      :open="editOpen"
+      :open="editOpen && canManage"
       :check-in="checkIn"
       @close="editOpen = false"
       @saved="handleSaved"
     />
 
     <!-- Cancel confirmation -->
-    <div v-if="cancelOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" @click.self="cancelOpen = false">
+    <div v-if="cancelOpen && canManage" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" @click.self="cancelOpen = false">
       <div class="flex w-full max-w-md flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-lg shadow-xl">
         <div class="flex items-center gap-space-sm text-error">
           <span class="material-symbols-outlined text-[24px]">warning</span>
@@ -441,6 +442,8 @@ import { useRoute } from 'vue-router'
 import http from '../api/http.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatDistance as formatConfiguredDistance } from '../utils/format.js'
 import {
   currentYearInTimeZone,
@@ -453,6 +456,12 @@ import {
 import CheckInFormModal from '../components/checkins/CheckInFormModal.vue'
 
 const route = useRoute()
+const { hasPermission } = useCurrentUser()
+const canManage = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsEdit))
+const canViewCustomers = computed(() => hasPermission(PERMISSIONS.CustomersView))
+const canViewVehicles = computed(() => hasPermission(PERMISSIONS.VehiclesView))
+const canViewComplaints = computed(() => hasPermission(PERMISSIONS.CustomerComplaintsView))
+const canViewAppointments = computed(() => hasPermission(PERMISSIONS.AppointmentsView))
 
 const checkInId = computed(() => Number(route.params.id))
 
@@ -747,37 +756,45 @@ async function loadRelated() {
   if (!checkIn.value) return
   const tasks = []
 
-  if (customerId.value) {
+  if (customerId.value && canViewCustomers.value) {
     tasks.push(
       http.get(`/customers/${customerId.value}`)
         .then((response) => { customer.value = unwrap(response.data) })
         .catch(() => { customer.value = null }),
     )
+  } else {
+    customer.value = null
   }
 
-  if (vehicleId.value) {
+  if (vehicleId.value && canViewVehicles.value) {
     tasks.push(
       http.get(`/vehicles/${vehicleId.value}`)
         .then((response) => { vehicle.value = unwrap(response.data) })
         .catch(() => { vehicle.value = null }),
     )
+  } else {
+    vehicle.value = null
   }
 
   // Full complaint catalog, then map the ids stored on the check-in.
-  tasks.push((async () => {
-    const records = []
-    for (let page = 1; page <= 20; page += 1) {
-      const response = await http.get('/CustomerComplaints', {
-        params: { Page: page, PageSize: 200, Filter: 1 },
-      })
-      const batch = listFrom(unwrap(response.data))
-      records.push(...batch)
-      if (batch.length < 200) break
-    }
-    complaintCatalog.value = records.map(normalizeComplaint).filter((item) => item.active)
-  })().catch(() => { complaintCatalog.value = [] }))
+  if (canViewComplaints.value) {
+    tasks.push((async () => {
+      const records = []
+      for (let page = 1; page <= 20; page += 1) {
+        const response = await http.get('/CustomerComplaints', {
+          params: { Page: page, PageSize: 200, Filter: 1 },
+        })
+        const batch = listFrom(unwrap(response.data))
+        records.push(...batch)
+        if (batch.length < 200) break
+      }
+      complaintCatalog.value = records.map(normalizeComplaint).filter((item) => item.active)
+    })().catch(() => { complaintCatalog.value = [] }))
+  } else {
+    complaintCatalog.value = []
+  }
 
-  if (appointmentId.value) {
+  if (appointmentId.value && canViewAppointments.value) {
     tasks.push((async () => {
       const load = async (params) => {
         const response = await http.get('/appointments', { params })
@@ -787,6 +804,8 @@ async function loadRelated() {
       if (!match) match = await load({ status: 0, page: 1, pageSize: 200 }).catch(() => null)
       appointment.value = match
     })())
+  } else {
+    appointment.value = null
   }
 
   await Promise.allSettled(tasks)
@@ -815,7 +834,7 @@ function buildUpdatePayload(nextStatus) {
 }
 
 async function setStatus(nextStatus) {
-  if (actionLoading.value) return
+  if (!canManage.value || actionLoading.value) return
   actionLoading.value = String(nextStatus)
   try {
     await http.put(`/vehicle-check-ins/${checkInId.value}`, buildUpdatePayload(nextStatus))
@@ -835,6 +854,7 @@ function confirmCancel() {
 }
 
 function openEdit() {
+  if (!canManage.value) return
   editOpen.value = true
 }
 

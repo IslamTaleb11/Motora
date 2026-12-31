@@ -14,11 +14,11 @@
           <p class="mt-1 max-w-3xl text-body-sm text-on-surface-variant">Manage supplier links, internal part SKUs, and vendor part numbers.</p>
         </div>
         <div class="flex flex-wrap items-center gap-space-sm">
-          <button class="flex h-9 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:opacity-50" type="button" :disabled="!links.length" title="Export the current page" @click="exportLinks">
+          <button v-if="canExport" class="flex h-9 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:opacity-50" type="button" :disabled="!links.length" title="Export the current page" @click="exportLinks">
             <span class="material-symbols-outlined text-[18px] text-secondary">file_download</span>
             Export Mappings
           </button>
-          <button class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreate">
+          <button v-if="canCreatePartAndLink || canLinkExisting" class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreate">
             <span class="material-symbols-outlined text-[18px]">add</span>
             Link Part to Supplier
           </button>
@@ -127,13 +127,13 @@
                   <button class="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-on-surface" type="button" title="View details" :aria-label="`View ${link.partName} link details`" @click="openDetails(link)">
                     <span class="material-symbols-outlined text-[17px]">visibility</span>
                   </button>
-                  <button class="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-primary" type="button" title="Edit supplier part number" :aria-label="`Edit supplier part number for ${link.partName}`" @click="openEdit(link)">
+                  <button v-if="canEdit" class="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-surface-container-highest hover:text-primary" type="button" title="Edit supplier part number" :aria-label="`Edit supplier part number for ${link.partName}`" @click="openEdit(link)">
                     <span class="material-symbols-outlined text-[17px]">edit</span>
                   </button>
-                  <button v-if="link.isActive" class="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-error-container hover:text-error" type="button" title="Deactivate link" :aria-label="`Deactivate ${link.partName} supplier link`" @click="confirmStatusChange(link, false)">
+                  <button v-if="canDeactivate && link.isActive" class="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-error-container hover:text-error" type="button" title="Deactivate link" :aria-label="`Deactivate ${link.partName} supplier link`" @click="confirmStatusChange(link, false)">
                     <span class="material-symbols-outlined text-[17px]">block</span>
                   </button>
-                  <button v-else class="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-tertiary-fixed/40 hover:text-tertiary" type="button" title="Reactivate link" :aria-label="`Reactivate ${link.partName} supplier link`" @click="confirmStatusChange(link, true)">
+                  <button v-else-if="canReactivate" class="flex h-8 w-8 items-center justify-center rounded text-on-surface-variant transition-colors hover:bg-tertiary-fixed/40 hover:text-tertiary" type="button" title="Reactivate link" :aria-label="`Reactivate ${link.partName} supplier link`" @click="confirmStatusChange(link, true)">
                     <span class="material-symbols-outlined text-[17px]">refresh</span>
                   </button>
                 </div>
@@ -146,7 +146,7 @@
         <span class="material-symbols-outlined mb-space-md flex h-12 w-12 items-center justify-center rounded-full bg-surface-container-low text-[24px] text-outline">hub</span>
         <h2 class="text-headline-md font-semibold text-on-surface">{{ hasFilters ? 'No supplier links match these filters' : 'No supplier links yet' }}</h2>
         <p class="mt-1 max-w-md text-body-sm text-on-surface-variant">Link an existing catalog part to a supplier, or create a part and link it in one step.</p>
-        <button class="mt-space-md flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary transition-colors hover:bg-primary" type="button" @click="openCreate">
+        <button v-if="canCreatePartAndLink || canLinkExisting" class="mt-space-md flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary transition-colors hover:bg-primary" type="button" @click="openCreate">
           <span class="material-symbols-outlined text-[18px]">add</span>Link Part to Supplier
         </button>
       </div>
@@ -174,7 +174,7 @@
       </footer>
     </section>
 
-    <div v-if="formOpen" class="fixed inset-0 z-[70] flex justify-end bg-on-surface/35" role="presentation" @click.self="closeForm">
+    <div v-if="formOpen && canManage" class="fixed inset-0 z-[70] flex justify-end bg-on-surface/35" role="presentation" @click.self="closeForm">
       <form class="flex h-full w-full max-w-2xl flex-col bg-surface-container-lowest shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="supplier-part-form-title" @submit.prevent="saveForm">
         <header class="flex items-start justify-between gap-space-md border-b border-outline-variant/30 px-space-lg py-space-md">
           <div>
@@ -307,7 +307,7 @@
 
         <footer class="flex items-center justify-end gap-space-sm border-t border-outline-variant/30 bg-surface-container-low px-space-lg py-space-md">
           <button class="h-10 rounded-lg bg-surface-container px-space-lg text-label-lg text-on-surface transition-colors hover:bg-surface-container-high disabled:opacity-50" type="button" :disabled="saving" @click="closeForm">Cancel</button>
-          <button class="flex h-10 items-center gap-space-xs rounded-lg bg-primary-container px-space-lg text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary disabled:opacity-50" type="submit" :disabled="!canSave || saving">
+          <button class="flex h-10 items-center gap-space-xs rounded-lg bg-primary-container px-space-lg text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary disabled:opacity-50" type="submit" :disabled="!canSave || saving || !(formMode === 'edit' ? canEdit : partMode === 'existing' ? canLinkExisting : canCreatePartAndLink)">
             <span class="material-symbols-outlined text-[18px]">{{ saving ? 'progress_activity' : formMode === 'edit' ? 'save' : 'link' }}</span>
             {{ saving ? 'Saving...' : formMode === 'edit' ? 'Save changes' : partMode === 'new' ? 'Create Part & Link' : 'Link Part' }}
           </button>
@@ -336,7 +336,7 @@
       </section>
     </div>
 
-    <div v-if="statusTarget" class="fixed inset-0 z-[80] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="statusTarget = null">
+    <div v-if="statusTarget && (statusTarget.active ? canReactivate : canDeactivate)" class="fixed inset-0 z-[80] flex items-center justify-center bg-on-surface/40 p-4" role="presentation" @click.self="statusTarget = null">
       <section class="w-full max-w-md rounded-xl bg-surface-container-lowest p-space-lg shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="supplier-part-status-title">
         <h2 id="supplier-part-status-title" class="text-headline-md font-semibold text-on-surface">{{ statusTarget.active ? 'Reactivate this supplier link?' : 'Deactivate this supplier link?' }}</h2>
         <p class="mt-space-sm text-body-sm text-on-surface-variant">{{ statusTarget.link.partName }} · {{ statusTarget.link.supplierName }}</p>
@@ -369,6 +369,8 @@ import { getSuppliers } from '../api/suppliers.js'
 import { getPartBrands } from '../api/partBrands.js'
 import { getPartCategories } from '../api/partCategories.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 import {
   formatDate as formatConfiguredDate,
@@ -376,6 +378,18 @@ import {
 } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 
+const { hasPermission } = useCurrentUser()
+const canCreatePartAndLink = computed(() => hasPermission(PERMISSIONS.SupplierPartsCreate))
+const canLinkExisting = computed(() => hasPermission(PERMISSIONS.SupplierPartsLink))
+const canEdit = computed(() => hasPermission(PERMISSIONS.SupplierPartsEdit))
+const canDeactivate = computed(() => hasPermission(PERMISSIONS.SupplierPartsDeactivate))
+const canReactivate = computed(() => hasPermission(PERMISSIONS.SupplierPartsReactivate))
+const canManage = computed(() => canCreatePartAndLink.value || canLinkExisting.value
+  || canEdit.value || canDeactivate.value || canReactivate.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.SupplierPartsExport))
+const canViewSuppliers = computed(() => hasPermission(PERMISSIONS.SuppliersView))
+const canViewCategories = computed(() => hasPermission(PERMISSIONS.PartCategoriesView))
+const canViewBrands = computed(() => hasPermission(PERMISSIONS.PartBrandsView))
 const links = ref([])
 const suppliers = ref([])
 const activeSuppliers = ref([])
@@ -580,10 +594,10 @@ async function loadLookups() {
   lookupError.value = ''
   try {
     const [allSuppliers, availableSuppliers, categoryRecords, brandRecords] = await Promise.all([
-      loadLookupPages((pageNumber) => getSuppliers({ pageNumber, pageSize: 100 }), recordsFrom),
-      loadLookupPages((pageNumber) => getSuppliers({ pageNumber, pageSize: 100, status: 'Active' }), recordsFrom),
-      loadLookupPages((PageNumber) => getPartCategories({ PageNumber, PageSize: 100 }), recordsFrom),
-      loadLookupPages((PageNumber) => getPartBrands({ PageNumber, PageSize: 100 }), recordsFrom),
+      canViewSuppliers.value ? loadLookupPages((pageNumber) => getSuppliers({ pageNumber, pageSize: 100 }), recordsFrom) : Promise.resolve([]),
+      canViewSuppliers.value ? loadLookupPages((pageNumber) => getSuppliers({ pageNumber, pageSize: 100, status: 'Active' }), recordsFrom) : Promise.resolve([]),
+      canViewCategories.value ? loadLookupPages((PageNumber) => getPartCategories({ PageNumber, PageSize: 100 }), recordsFrom) : Promise.resolve([]),
+      canViewBrands.value ? loadLookupPages((PageNumber) => getPartBrands({ PageNumber, PageSize: 100 }), recordsFrom) : Promise.resolve([]),
     ])
     suppliers.value = allSuppliers.map(normalizeSupplier)
     activeSuppliers.value = availableSuppliers.map(normalizeSupplier).filter((supplier) => supplier.isActive)
@@ -696,6 +710,7 @@ function resetForm() {
 }
 
 function openCreate() {
+  if (!canCreatePartAndLink.value && !canLinkExisting.value) return
   resetForm()
   formMode.value = 'create'
   formOpen.value = true
@@ -714,6 +729,7 @@ function selectPart(part) {
 }
 
 async function openEdit(link) {
+  if (!canEdit.value) return
   resetForm()
   formMode.value = 'edit'
   formOpen.value = true
@@ -771,7 +787,10 @@ function normalizeDetail(record) {
 }
 
 async function saveForm() {
-  if (!canSave.value) return
+  const allowed = formMode.value === 'edit'
+    ? canEdit.value
+    : partMode.value === 'existing' ? canLinkExisting.value : canCreatePartAndLink.value
+  if (!allowed || !canSave.value) return
   saving.value = true
   formError.value = ''
   try {
@@ -828,12 +847,14 @@ async function openDetails(link) {
 }
 
 function confirmStatusChange(link, active) {
+  if (!(active ? canReactivate.value : canDeactivate.value)) return
   statusError.value = ''
   statusTarget.value = { link, active }
 }
 
 async function saveStatusChange() {
-  if (!statusTarget.value || statusSaving.value) return
+  if (!(statusTarget.value?.active ? canReactivate.value : canDeactivate.value)
+    || !statusTarget.value || statusSaving.value) return
   statusSaving.value = true
   statusError.value = ''
   try {
@@ -884,6 +905,7 @@ function currency(value) {
 }
 
 async function exportLinks() {
+  if (!canExport.value) return
   try {
     await downloadCsv('/supplier-parts/export/csv', csvFileName('supplier-parts'))
     toast.success('Supplier parts exported')

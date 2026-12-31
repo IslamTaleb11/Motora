@@ -27,7 +27,7 @@ public sealed class VehicleRepairController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehicleRepairsManage)]
+    [Authorize(Policy = Permissions.VehicleRepairsComplete)]
     public async Task<IActionResult> CompleteVehicleRepair(int id)
     {
         var response = await _service.CompleteVehicleRepairAsync(id);
@@ -61,7 +61,7 @@ public sealed class VehicleRepairController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehicleRepairsManage)]
+    [Authorize(Policy = Permissions.VehicleRepairsComplete)]
     public async Task<IActionResult> FinalizeEmployeeCompensation(int repairOrderId)
     {
         var compensationResponse = await _service.FinalizeEmployeeCompensation(repairOrderId);

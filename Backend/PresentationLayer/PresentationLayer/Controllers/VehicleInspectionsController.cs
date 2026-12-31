@@ -46,7 +46,7 @@ public class VehicleInspectionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.InspectionsManage)]
+    [Authorize(Policy = Permissions.InspectionsCreate)]
     public async Task<IActionResult> Create([FromBody] CreateVehicleInspectionRequest request)
     {
         if (!ModelState.IsValid)
@@ -249,7 +249,7 @@ public class VehicleInspectionsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.InspectionsManage)]
+    [Authorize(Policy = Permissions.InspectionsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] UpdateVehicleInspectionRequest request)
     {
         if (!ModelState.IsValid)

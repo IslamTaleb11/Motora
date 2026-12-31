@@ -5,6 +5,7 @@
     </button>
     <div class="ml-auto flex shrink-0 items-center gap-space-sm sm:gap-space-md">
       <RouterLink
+        v-if="canViewProfile"
         class="flex items-center gap-space-sm rounded-lg border-l border-outline-variant/40 py-1 pl-2 pr-1 transition-colors hover:bg-surface-container-low"
         to="/profile"
         aria-label="Open my profile"
@@ -20,6 +21,7 @@
       </RouterLink>
 
       <button
+        v-if="canLogout"
         ref="logoutButton"
         class="flex h-9 w-9 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-error-container hover:text-error"
         type="button"
@@ -89,14 +91,17 @@ import { useRouter } from 'vue-router'
 import { useCurrentUser } from '../../composables/useCurrentUser.js'
 import { logout } from '../../api/auth.js'
 import { toast } from '../../composables/useToast.js'
+import { PERMISSIONS } from '../../permissions.js'
 
 defineEmits(['open-menu'])
 
 const router = useRouter()
 // The header never requests /users/me; it shows the shared state once the
 // profile page has loaded it, with the role read straight from the token.
-const { fullName, role } = useCurrentUser()
+const { fullName, role, hasPermission } = useCurrentUser()
 const displayName = computed(() => fullName.value || 'My Profile')
+const canViewProfile = computed(() => hasPermission(PERMISSIONS.AccountViewOwnProfile))
+const canLogout = computed(() => hasPermission(PERMISSIONS.AccountLogout))
 
 const logoutModalOpen = ref(false)
 const loggingOut = ref(false)
@@ -116,7 +121,7 @@ function closeLogoutModal() {
 }
 
 async function confirmLogout() {
-  if (loggingOut.value) return
+  if (!canLogout.value || loggingOut.value) return
   loggingOut.value = true
   try {
     const message = await logout()

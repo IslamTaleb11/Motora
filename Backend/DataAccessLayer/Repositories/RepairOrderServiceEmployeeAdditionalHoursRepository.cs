@@ -1,4 +1,4 @@
-﻿using DataAccessLayer.Entities;
+using DataAccessLayer.Entities;
 using DataAccessLayer.Models;
 using Microsoft.EntityFrameworkCore;
 using Shared.Enums;
@@ -24,6 +24,14 @@ namespace DataAccessLayer.Repositories
             _context.RepairOrderServiceEmployeeAdditionalHours.Add(additionalHours);
             var result = await _context.SaveChangesAsync();
             return result > 0;
+        }
+
+        public Task<bool> BelongsToEmployeeAsync(int repairOrderServiceEmployeeId, int employeeId)
+        {
+            return _context.RepairOrderServiceEmployees
+                .AnyAsync(serviceEmployee =>
+                    serviceEmployee.Id == repairOrderServiceEmployeeId &&
+                    serviceEmployee.EmployeeId == employeeId);
         }
 
         public async Task<(int PendingRequests, int ApprovedRequests, int PartiallyApprovedRequests, int RejectedRequests, decimal ApprovedAdditionalHours)> GetStatisticsAsync(int? employeeId = null)

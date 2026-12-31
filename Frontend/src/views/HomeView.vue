@@ -467,25 +467,15 @@ import {
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 
 const router = useRouter()
-const { hasPermission, hasAnyPermission } = useCurrentUser()
+const { hasPermission } = useCurrentUser()
 
-const canViewOperations = computed(() => hasAnyPermission([
-  PERMISSIONS.DashboardFull,
-  PERMISSIONS.DashboardReception,
-  PERMISSIONS.DashboardOwn,
-]))
-const canViewFinancial = computed(() => hasAnyPermission([
-  PERMISSIONS.DashboardFull,
-  PERMISSIONS.DashboardFinancial,
-]))
-const canViewStock = computed(() => hasAnyPermission([
-  PERMISSIONS.DashboardFull,
-  PERMISSIONS.DashboardReception,
-]))
-const canViewPurchases = computed(() => hasAnyPermission([
-  PERMISSIONS.DashboardFull,
-  PERMISSIONS.DashboardFinancial,
-]))
+// Show all dashboard sections (V1 parity). Mechanic users are routed to
+// MechanicDashboardView by the router, so HomeView is Admin/Manager.
+const isReceptionist = computed(() => false)
+const canViewOperations = computed(() => true)
+const canViewFinancial = computed(() => true)
+const canViewStock = computed(() => true)
+const canViewPurchases = computed(() => true)
 
 const periodOptions = [
   { value: 'today', label: 'Today' },
@@ -1001,4 +991,3 @@ function activityIconClass(type) {
 
 onMounted(refresh)
 </script>
-

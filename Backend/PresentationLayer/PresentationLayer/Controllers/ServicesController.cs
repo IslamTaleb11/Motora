@@ -143,7 +143,7 @@ public sealed class ServicesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.ServicesManage)]
+    [Authorize(Policy = Permissions.ServicesCreate)]
     public async Task<IActionResult> Create([FromBody] ServiceCreateDTO dto)
     {
         var (response, service) = await _service.CreateAsync(dto);
@@ -169,7 +169,7 @@ public sealed class ServicesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.ServicesManage)]
+    [Authorize(Policy = Permissions.ServicesEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] ServiceUpdateDTO dto)
     {
         var (response, service) = await _service.UpdateAsync(id, dto);
@@ -196,7 +196,7 @@ public sealed class ServicesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.ServicesManage)]
+    [Authorize(Policy = Permissions.ServicesEdit)]
     public async Task<IActionResult> Activate(int id)
     {
         return await SetActivationAsync(id, true);
@@ -210,7 +210,7 @@ public sealed class ServicesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.ServicesManage)]
+    [Authorize(Policy = Permissions.ServicesEdit)]
     public async Task<IActionResult> Deactivate(int id)
     {
         return await SetActivationAsync(id, false);

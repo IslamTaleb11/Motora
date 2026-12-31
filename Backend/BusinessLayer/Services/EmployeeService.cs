@@ -11,25 +11,13 @@ namespace BusinessLayer.Services;
 public class EmployeeService
 {
     private readonly EmployeeRepository _repo;
-    private readonly ICurrentUser _currentUser;
 
-    public EmployeeService(EmployeeRepository repo, ICurrentUser currentUser)
+    public EmployeeService(EmployeeRepository repo)
     {
         _repo = repo;
-        _currentUser = currentUser;
     }
 
-    private bool IsMechanic => _currentUser.HasRole("Mechanic");
 
-    private int? MechanicScopeEmployeeId
-    {
-        get
-        {
-            if (!IsMechanic)
-                return null;
-            return _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-        }
-    }
 
     public async Task<EmployeeOperationResultModel> CreateManagementAsync(CreateEmployeeRequest request)
     {
@@ -47,7 +35,7 @@ public class EmployeeService
         return new() { Result = result, EmployeeId = request.EmployeeId };
     }
 
-    public async Task<EmployeePageResultModel> GetManagementPageAsync(EmployeeFilterRequest request)
+    public async Task<EmployeePageResultModel> GetManagementPageAsync(EmployeeFilterRequest request, int? scopedEmployeeId = null)
     {
         var (items, totalCount, activeCount, inactiveCount) = await _repo.GetManagementPageAsync(new EmployeeFilterRequestModel
         {
@@ -57,7 +45,7 @@ public class EmployeeService
             Status = request.Status,
             RoleId = request.RoleId,
             CompensationType = request.CompensationType
-        }, MechanicScopeEmployeeId);
+        }, scopedEmployeeId);
 
         return new EmployeePageResultModel
         {
@@ -70,16 +58,11 @@ public class EmployeeService
         };
     }
 
-    public async Task<EmployeeDetailsResponse?> GetManagementByIdAsync(int id)
+    public async Task<EmployeeDetailsResponse?> GetManagementByIdAsync(int id, int? scopedEmployeeId = null)
     {
-        if (IsMechanic)
-        {
-            var employeeId = _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-            if (id != employeeId)
-                throw new ForbiddenAccessException();
-        }
-
-        var employee = await _repo.GetManagementByIdAsync(id);
+        var employee = scopedEmployeeId.HasValue && scopedEmployeeId.Value != id
+            ? null
+            : await _repo.GetManagementByIdAsync(id);
         return employee is null ? null : MapDetails(employee);
     }
 

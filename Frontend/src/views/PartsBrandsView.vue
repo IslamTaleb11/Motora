@@ -13,6 +13,7 @@
       </div>
       <div class="flex shrink-0 items-center gap-space-sm self-start sm:self-auto">
         <button
+          v-if="canExport"
           class="flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low"
           type="button"
           :disabled="exportLoading || !totalCount"
@@ -22,6 +23,7 @@
           {{ exportLoading ? 'Exporting...' : 'Export CSV' }}
         </button>
         <button
+          v-if="canCreate"
           class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-md text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container"
           type="button"
           @click="openCreate"
@@ -118,7 +120,7 @@
                 <span class="sr-only">Brand initials</span>
               </th>
               <th class="px-space-md py-2.5 font-semibold uppercase tracking-wider" scope="col">Brand Name</th>
-              <th class="w-44 px-space-md py-2.5 text-right font-semibold uppercase tracking-wider" scope="col">Actions</th>
+              <th v-if="canManage" class="w-44 px-space-md py-2.5 text-right font-semibold uppercase tracking-wider" scope="col">Actions</th>
             </tr>
           </thead>
           <tbody class="text-body-md">
@@ -137,9 +139,10 @@
                   <span class="text-headline-sm text-on-surface">{{ brand.name }}</span>
                 </div>
               </td>
-              <td class="px-space-md py-3 text-right">
+              <td v-if="canManage" class="px-space-md py-3 text-right">
                 <div class="flex items-center justify-end gap-1">
                   <button
+                    v-if="canEdit"
                     class="flex h-8 items-center gap-1 rounded-lg px-2.5 text-label-md text-on-surface transition-colors hover:bg-surface-container-highest"
                     type="button"
                     :aria-label="`Edit ${brand.name}`"
@@ -149,6 +152,7 @@
                     <span>Edit</span>
                   </button>
                   <button
+                    v-if="canDelete"
                     class="flex h-8 w-8 items-center justify-center rounded-lg text-error transition-colors hover:bg-error-container"
                     type="button"
                     :aria-label="`Delete ${brand.name}`"
@@ -172,6 +176,7 @@
           No part brand records match your search criteria. Try another keyword or create a new brand.
         </p>
         <button
+          v-if="canCreate"
           class="mt-space-md h-8 rounded-lg bg-primary-container px-space-md text-label-md text-on-primary transition-colors hover:bg-primary"
           type="button"
           @click="openCreate"
@@ -256,7 +261,7 @@
 
   <Teleport to="body">
     <div
-      v-if="brandDialogOpen"
+      v-if="brandDialogOpen && (editingBrand ? canEdit : canCreate)"
       class="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F172A]/20 p-space-md backdrop-blur-[2px]"
       @click.self="closeBrandDialog"
     >
@@ -348,7 +353,7 @@
     </div>
 
     <div
-      v-if="brandToDelete"
+      v-if="brandToDelete && canDelete"
       class="fixed inset-0 z-[80] flex items-center justify-center bg-[#0F172A]/20 p-space-md backdrop-blur-[2px]"
       @click.self="brandToDelete = null"
     >
@@ -399,8 +404,16 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { createPartBrand, deletePartBrand, exportPartBrands, getPartBrands, updatePartBrand } from '../api/partBrands.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { todayDateKey } from '../utils/dateTime.js'
 
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.PartBrandsCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.PartBrandsEdit))
+const canDelete = computed(() => hasPermission(PERMISSIONS.PartBrandsDelete))
+const canManage = computed(() => canCreate.value || canEdit.value || canDelete.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.PartBrandsExport))
 const brands = ref([])
 const totalCount = ref(0)
 const loading = ref(false)
@@ -465,6 +478,7 @@ function toggleSort() {
 }
 
 async function openCreate() {
+  if (!canCreate.value) return
   editingBrand.value = null
   brandName.value = ''
   validationError.value = ''
@@ -474,6 +488,7 @@ async function openCreate() {
 }
 
 async function openEdit(brand) {
+  if (!canEdit.value) return
   editingBrand.value = { id: brand.id, name: brand.name }
   brandName.value = brand.name
   validationError.value = ''
@@ -488,6 +503,7 @@ function closeBrandDialog() {
 }
 
 async function saveBrand() {
+  if (!(editingBrand.value ? canEdit.value : canCreate.value)) return
   const name = brandName.value.trim()
   if (!name) {
     validationError.value = 'Brand name cannot be blank.'
@@ -519,12 +535,13 @@ async function saveBrand() {
 }
 
 function openDelete(brand) {
+  if (!canDelete.value) return
   brandToDelete.value = brand
 }
 
 async function confirmDelete() {
   const target = brandToDelete.value
-  if (!target || deletingBrand.value) return
+  if (!canDelete.value || !target || deletingBrand.value) return
   deletingBrand.value = true
   try {
     await deletePartBrand(target.id)
@@ -586,7 +603,7 @@ async function loadBrands() {
 }
 
 async function exportBrands() {
-  if (exportLoading.value || !totalCount.value) return
+  if (!canExport.value || exportLoading.value || !totalCount.value) return
   exportLoading.value = true
   try {
     const term = search.value.trim()

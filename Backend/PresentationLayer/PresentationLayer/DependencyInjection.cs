@@ -1,4 +1,4 @@
-﻿using BusinessLayer.Authorization;
+using BusinessLayer.Authorization;
 using BusinessLayer.Brevo;
 using BusinessLayer.Services;
 using DataAccessLayer;
@@ -102,17 +102,25 @@ namespace Microsoft.Extensions.DependencyInjection
                     };
                 });
             services.AddHttpContextAccessor();
-            services.AddScoped<ICurrentUser, CurrentUser>();
-            services.AddSingleton<IAuthorizationHandler, PermissionAuthorizationHandler>();
 
             services.AddAuthorization(options =>
             {
-                foreach (var permission in Permissions.All)
+                // Register exactly one role-based policy per permission, containing
+                // every role that is allowed to use that permission.
+                var allPermissions = RolePermissions.Map
+                    .SelectMany(entry => entry.Value)
+                    .Distinct();
+
+                foreach (var permission in allPermissions)
                 {
+                    var allowedRoles = RolePermissions.Map
+                        .Where(entry => entry.Value.Contains(permission))
+                        .Select(entry => entry.Key.ToString())
+                        .ToArray();
+
                     options.AddPolicy(permission, policy =>
                     {
-                        policy.RequireAuthenticatedUser();
-                        policy.AddRequirements(new PermissionRequirement(permission));
+                        policy.RequireRole(allowedRoles);
                     });
                 }
 
@@ -320,6 +328,8 @@ namespace Microsoft.Extensions.DependencyInjection
             // Dashboard
             services.AddScoped<DashboardRepository>();
             services.AddScoped<DashboardService>();
+            services.AddScoped<MechanicDashboardRepository>();
+            services.AddScoped<MechanicDashboardService>();
             // Repair order invoices
             services.AddScoped<RepairOrderInvoiceRepository>();
             services.AddScoped<RepairOrderInvoiceService>();
@@ -347,7 +357,38 @@ namespace Microsoft.Extensions.DependencyInjection
 
             // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
             services.AddEndpointsApiExplorer();
-            services.AddSwaggerGen(c => c.EnableAnnotations());
+            services.AddSwaggerGen(options =>
+            {
+                options.EnableAnnotations();
+                // Use full type names to avoid schemaId collisions for nested enums
+                // (e.g. AppointmentStatusEnum+enStatus vs CheckInStatusEnum+enStatus).
+                options.CustomSchemaIds(type => (type.FullName ?? type.Name).Replace("+", "."));
+
+                options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = Microsoft.OpenApi.Models.SecuritySchemeType.Http,
+                    Scheme = "bearer",
+                    BearerFormat = "JWT",
+                    In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+                    Description = "Enter your JWT access token."
+                });
+
+                options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+                {
+                    {
+                        new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+                        {
+                            Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                            {
+                                Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+                                Id = "Bearer"
+                            }
+                        },
+                        Array.Empty<string>()
+                    }
+                });
+            });
 
             return services;
         }

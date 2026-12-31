@@ -29,7 +29,7 @@
             <span class="material-symbols-outlined text-headline-md text-secondary" :class="{ 'animate-spin': exportLoading }">{{ exportLoading ? 'progress_activity' : 'file_download' }}</span>
             {{ exportLoading ? 'Exporting...' : 'Export Config' }}
           </button>
-          <button class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreate">
+          <button v-if="canManage" class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreate">
             <span class="material-symbols-outlined text-headline-md">add</span>
             Add Payment Method
           </button>
@@ -123,7 +123,7 @@
               <th class="px-space-md py-3 text-center font-semibold">Status</th>
               <th class="hidden px-space-md py-3 font-semibold lg:table-cell">Created</th>
               <th class="hidden px-space-md py-3 font-semibold xl:table-cell">Updated</th>
-              <th class="px-space-lg py-3 text-right font-semibold">Actions</th>
+              <th v-if="canManage" class="px-space-lg py-3 text-right font-semibold">Actions</th>
             </tr>
           </thead>
           <tbody v-if="filteredPaymentMethods.length && !loadError" class="text-body-sm text-on-surface">
@@ -155,7 +155,7 @@
               </td>
               <td class="hidden whitespace-nowrap px-space-md py-3 text-on-surface-variant lg:table-cell">{{ formatDate(method.createdAt) }}</td>
               <td class="hidden whitespace-nowrap px-space-md py-3 text-on-surface-variant xl:table-cell">{{ formatDate(method.updatedAt) }}</td>
-              <td class="px-space-lg py-3 text-right">
+              <td v-if="canManage" class="px-space-lg py-3 text-right">
                 <div class="inline-flex items-center justify-end gap-1">
                   <button class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary disabled:opacity-50" type="button" :disabled="detailLoadingId === method.id" :aria-label="`Edit ${method.name}`" title="Edit payment method" @click="openEdit(method)">
                     <span class="material-symbols-outlined text-[17px]" :class="{ 'animate-spin': detailLoadingId === method.id }">{{ detailLoadingId === method.id ? 'progress_activity' : 'edit' }}</span>
@@ -169,7 +169,7 @@
           </tbody>
           <tbody v-else-if="!loading">
             <tr>
-              <td colspan="6" class="px-space-lg py-space-2xl text-center">
+              <td :colspan="canManage ? 6 : 5" class="px-space-lg py-space-2xl text-center">
                 <span class="material-symbols-outlined mb-2 text-3xl text-outline">{{ loadError ? 'cloud_off' : 'search_off' }}</span>
                 <p class="text-headline-sm font-semibold text-on-surface">{{ loadError ? 'Payment methods could not be loaded' : 'No payment methods found' }}</p>
                 <p class="mt-1 text-body-sm text-secondary">{{ loadError ? 'Check your connection and try again.' : 'Try a different search or status filter.' }}</p>
@@ -180,7 +180,7 @@
       </ScrollableTable>
     </div>
 
-    <div v-if="drawerOpen" class="fixed inset-0 z-[60] flex items-center justify-center p-space-md">
+    <div v-if="drawerOpen && canManage" class="fixed inset-0 z-[60] flex items-center justify-center p-space-md">
       <button class="absolute inset-0 h-full w-full cursor-default bg-on-surface/40 backdrop-blur-[2px]" aria-label="Close payment method editor" type="button" :disabled="saving" @click="closeDrawer"></button>
       <section class="relative flex max-h-[90vh] w-full max-w-xl flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="payment-method-dialog-title">
         <header class="flex items-center justify-between bg-surface-container-lowest px-space-xl py-space-md shadow-sm">
@@ -273,7 +273,7 @@
       </section>
     </div>
 
-    <div v-if="pendingStatusChange" class="fixed inset-0 z-[70] flex items-center justify-center p-space-md">
+    <div v-if="pendingStatusChange && canManage" class="fixed inset-0 z-[70] flex items-center justify-center p-space-md">
       <button class="absolute inset-0 h-full w-full cursor-default bg-on-surface/30 backdrop-blur-[2px]" aria-label="Cancel status change" type="button" :disabled="confirmationLoading" @click="cancelStatusChange"></button>
       <section class="relative flex w-full max-w-md flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-xl shadow-2xl" role="alertdialog" aria-modal="true" aria-labelledby="payment-method-status-title">
         <div class="mb-space-sm flex h-10 w-10 items-center justify-center rounded-full" :class="pendingStatusChange.activate ? 'bg-tertiary-fixed text-on-tertiary-fixed-variant' : 'bg-error-container text-on-error-container'">
@@ -309,9 +309,13 @@ import {
 } from '../api/paymentMethods.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 import { formatDate as formatConfiguredDate } from '../utils/dateTime.js'
 
+const { hasPermission } = useCurrentUser()
+const canManage = computed(() => hasPermission(PERMISSIONS.PaymentMethodsManage))
 const paymentMethods = ref([])
 const stats = reactive({ total: 0, active: 0, inactive: 0 })
 const loading = ref(false)
@@ -461,6 +465,7 @@ function paymentIcon(name = '') {
 }
 
 async function openCreate() {
+  if (!canManage.value) return
   editingMethod.value = null
   form.name = ''
   form.description = ''
@@ -472,7 +477,7 @@ async function openCreate() {
 }
 
 async function openEdit(method) {
-  if (detailLoadingId.value !== null) return
+  if (!canManage.value || detailLoadingId.value !== null) return
   detailLoadingId.value = method.id
   try {
     const record = normalizePaymentMethod(await getPaymentMethod(method.id))
@@ -498,6 +503,7 @@ function closeDrawer() {
 }
 
 async function savePaymentMethod() {
+  if (!canManage.value) return
   const name = form.name.trim()
   const description = form.description.trim()
   formError.value = ''
@@ -532,7 +538,7 @@ async function savePaymentMethod() {
 }
 
 function requestStatusChange(method) {
-  if (statusLoadingId.value !== null || confirmationLoading.value) return
+  if (!canManage.value || statusLoadingId.value !== null || confirmationLoading.value) return
   pendingStatusChange.value = { method, activate: !method.isActive }
 }
 
@@ -543,7 +549,7 @@ function cancelStatusChange() {
 
 async function confirmStatusChange() {
   const change = pendingStatusChange.value
-  if (!change || confirmationLoading.value) return
+  if (!canManage.value || !change || confirmationLoading.value) return
   confirmationLoading.value = true
   statusLoadingId.value = change.method.id
   try {

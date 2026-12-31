@@ -1,5 +1,3 @@
-﻿using BusinessLayer.Authorization;
-using BusinessLayer.Exceptions;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Repositories;
 using System;
@@ -19,30 +17,15 @@ namespace BusinessLayer.Services
         private readonly VehicleRepairRepository _vehicleRepairRepository;
 
         private readonly VehicleRepairService _vehicleRepairService;
-        private readonly ICurrentUser _currentUser;
         public RepairOrderServiceEmployeeWorkSessionsService(RepairOrderServiceEmployeeWorkSessionsRepository repo, 
             RepairOrderService repairOrderService, StockReservationService stockReservationService,
-            VehicleRepairService vehicleRepairService, VehicleRepairRepository vehicleRepairRepository,
-            ICurrentUser currentUser)
+            VehicleRepairService vehicleRepairService, VehicleRepairRepository vehicleRepairRepository)
         {
             _repo = repo;
             _repairOrderService = repairOrderService;
             _stockReservationService = stockReservationService;
             _vehicleRepairService = vehicleRepairService;
             _vehicleRepairRepository = vehicleRepairRepository;
-            _currentUser = currentUser;
-        }
-
-        private bool IsMechanic => _currentUser.HasRole("Mechanic");
-
-        private void EnsureAssignmentOwnership(int assignmentEmployeeId)
-        {
-            if (!IsMechanic)
-                return;
-
-            var employeeId = _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-            if (assignmentEmployeeId != employeeId)
-                throw new ForbiddenAccessException();
         }
 
 
@@ -65,8 +48,14 @@ namespace BusinessLayer.Services
 
         public async Task<RepairOrderServiceEmployeeWorkSessionsResponse> CreateOrUpdateWorkSession(
             int RepairOrderServiceEmployeeId,
-            int employeeId, RepairOrderServiceEmployeeWorkStatus workStatus)
+            int employeeId,
+            RepairOrderServiceEmployeeWorkStatus workStatus,
+            bool canManageAnySession = false)
         {
+            if (!canManageAnySession && !await _repo.BelongsToEmployeeAsync(RepairOrderServiceEmployeeId, employeeId))
+            {
+                return RepairOrderServiceEmployeeWorkSessionsResponse.RepairOrderServiceEmployeeNotFound;
+            }
 
             if(!await _repairOrderService.RepairOrderServiceEmployeeExistsAsync(RepairOrderServiceEmployeeId))
             {
@@ -86,8 +75,6 @@ namespace BusinessLayer.Services
             {
                 return RepairOrderServiceEmployeeWorkSessionsResponse.RepairOrderServiceEmployeeNotFound;
             }
-
-            EnsureAssignmentOwnership(repairOrderServiceEmployee.EmployeeId);
 
             if (await _vehicleRepairRepository.IsCompletedAsync(repairOrderServiceEmployee.RepairOrderService.RepairOrderId))
             {

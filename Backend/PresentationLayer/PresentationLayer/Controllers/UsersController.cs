@@ -41,6 +41,7 @@ public sealed class UsersController : ControllerBase
 
     [HttpGet("me")]
     [AllowUnverifiedEmail]
+    [Authorize(Policy = Permissions.AccountViewOwnProfile)]
     [SwaggerOperation(Summary = "Get the authenticated user's basic profile")]
     [ProducesResponseType(typeof(CurrentUserDTO), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -59,6 +60,7 @@ public sealed class UsersController : ControllerBase
 
     [HttpPut("profile")]
     [AllowUnverifiedEmail]
+    [Authorize(Policy = Permissions.AccountUpdateOwnProfile)]
     [SwaggerOperation(Summary = "Update the authenticated user's profile")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -86,6 +88,7 @@ public sealed class UsersController : ControllerBase
     }
 
     [HttpPut("password")]
+    [Authorize(Policy = Permissions.AccountUpdateOwnPassword)]
     [SwaggerOperation(Summary = "Update the authenticated user's password")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]

@@ -16,6 +16,7 @@
         </div>
         <div class="flex items-center gap-space-sm self-start md:self-auto">
           <button
+            v-if="canExport"
             class="flex h-9 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low disabled:cursor-not-allowed disabled:opacity-60"
             type="button"
             :disabled="exportLoading || !totalCount"
@@ -24,7 +25,7 @@
             <span class="material-symbols-outlined text-headline-md text-secondary" :class="{ 'animate-spin': exportLoading }">{{ exportLoading ? 'progress_activity' : 'file_download' }}</span>
             {{ exportLoading ? 'Exporting...' : 'Export Checklist' }}
           </button>
-          <button class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreate">
+          <button v-if="canCreate" class="flex h-9 items-center gap-space-xs rounded-lg bg-primary-container px-space-md text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary" type="button" @click="openCreate">
             <span class="material-symbols-outlined text-headline-md">add</span>
             Add Inspection Item
           </button>
@@ -123,10 +124,10 @@
               </td>
               <td class="px-space-md py-3">
                 <div class="flex items-center justify-end gap-1">
-                  <button class="rounded-lg p-1.5 text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-primary disabled:opacity-50" type="button" :disabled="detailLoadingId === item.id" :aria-label="`Edit ${item.name}`" title="Edit item" @click="openEdit(item)">
+                  <button v-if="canEdit" class="rounded-lg p-1.5 text-on-surface-variant transition-colors hover:bg-surface-container-high hover:text-primary disabled:opacity-50" type="button" :disabled="detailLoadingId === item.id" :aria-label="`Edit ${item.name}`" title="Edit item" @click="openEdit(item)">
                     <span class="material-symbols-outlined text-headline-md" :class="{ 'animate-spin': detailLoadingId === item.id }">{{ detailLoadingId === item.id ? 'progress_activity' : 'edit' }}</span>
                   </button>
-                  <button class="rounded-lg p-1.5 text-on-surface-variant transition-colors disabled:opacity-50" :class="item.isActive ? 'hover:bg-error-container hover:text-error' : 'hover:bg-tertiary-fixed hover:text-tertiary'" type="button" :disabled="statusLoadingId === item.id" :aria-label="`${item.isActive ? 'Deactivate' : 'Activate'} ${item.name}`" :title="item.isActive ? 'Deactivate item' : 'Activate item'" @click="requestStatusChange(item)">
+                  <button v-if="canEdit" class="rounded-lg p-1.5 text-on-surface-variant transition-colors disabled:opacity-50" :class="item.isActive ? 'hover:bg-error-container hover:text-error' : 'hover:bg-tertiary-fixed hover:text-tertiary'" type="button" :disabled="statusLoadingId === item.id" :aria-label="`${item.isActive ? 'Deactivate' : 'Activate'} ${item.name}`" :title="item.isActive ? 'Deactivate item' : 'Activate item'" @click="requestStatusChange(item)">
                     <span class="material-symbols-outlined text-headline-md" :class="{ 'animate-spin': statusLoadingId === item.id }">{{ statusLoadingId === item.id ? 'progress_activity' : item.isActive ? 'block' : 'check_circle' }}</span>
                   </button>
                 </div>
@@ -176,7 +177,7 @@
       </div>
     </div>
 
-    <div v-if="drawerOpen" class="fixed inset-0 z-[60] bg-inverse-surface/30 backdrop-blur-[2px]" @click.self="closeDrawer">
+    <div v-if="drawerOpen && canEdit" class="fixed inset-0 z-[60] bg-inverse-surface/30 backdrop-blur-[2px]" @click.self="closeDrawer">
       <aside class="absolute inset-y-0 right-0 flex w-full max-w-lg flex-col justify-between bg-surface-container-lowest shadow-2xl" aria-labelledby="drawerTitle" role="dialog" aria-modal="true">
         <div class="flex items-start justify-between bg-surface-container-low px-space-xl py-space-lg">
           <div>
@@ -232,7 +233,7 @@
       </aside>
     </div>
 
-    <div v-if="pendingStatusChange" class="fixed inset-0 z-[70] flex items-center justify-center p-space-md">
+    <div v-if="pendingStatusChange && canEdit" class="fixed inset-0 z-[70] flex items-center justify-center p-space-md">
       <button class="absolute inset-0 h-full w-full cursor-default bg-on-surface/30 backdrop-blur-[2px]" aria-label="Cancel status change" type="button" :disabled="confirmationLoading" @click="cancelStatusChange"></button>
       <section class="relative flex w-full max-w-md flex-col gap-space-md rounded-xl bg-surface-container-lowest p-space-xl shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="status-confirmation-title">
         <div class="flex items-start gap-space-md">
@@ -286,8 +287,15 @@ import {
 } from '../api/inspectionItems.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { csvFileName, downloadCsv } from '../utils/downloadCsv.js'
 
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.InspectionItemsCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.InspectionItemsEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.InspectionItemsExport))
 const items = ref([])
 const totalCount = ref(0)
 const activeCount = ref(0)
@@ -427,6 +435,7 @@ function initials(name) {
 }
 
 async function openCreate() {
+  if (!canCreate.value) return
   editingItem.value = null
   form.name = ''
   formError.value = ''
@@ -436,7 +445,7 @@ async function openCreate() {
 }
 
 async function openEdit(item) {
-  if (detailLoadingId.value !== null) return
+  if (!canEdit.value || detailLoadingId.value !== null) return
   detailLoadingId.value = item.id
   try {
     editingItem.value = normalizeItem(await getInspectionItem(item.id))
@@ -459,6 +468,7 @@ function closeDrawer() {
 }
 
 async function saveItem() {
+  if (!(editingItem.value ? canEdit.value : canCreate.value)) return
   const name = form.name.trim()
   if (!name) {
     formError.value = 'Inspection item name cannot be blank.'
@@ -492,7 +502,7 @@ async function saveItem() {
 }
 
 function requestStatusChange(item) {
-  if (statusLoadingId.value !== null || confirmationLoading.value) return
+  if (!canEdit.value || statusLoadingId.value !== null || confirmationLoading.value) return
   pendingStatusChange.value = { kind: 'single', item, activate: !item.isActive }
 }
 
@@ -502,6 +512,7 @@ function cancelStatusChange() {
 }
 
 async function confirmStatusChange() {
+  if (!canEdit.value) return
   const change = pendingStatusChange.value
   if (!change || confirmationLoading.value) return
 
@@ -526,7 +537,7 @@ async function confirmStatusChange() {
 }
 
 async function exportCsv() {
-  if (exportLoading.value || !totalCount.value) return
+  if (!canExport.value || exportLoading.value || !totalCount.value) return
   exportLoading.value = true
   try {
     await downloadCsv('/inspection-items/export/csv', csvFileName('inspection-items'))

@@ -1,6 +1,4 @@
-﻿using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.Dashboard;
-using BusinessLayer.Exceptions;
 using DataAccessLayer.Models;
 using DataAccessLayer.Repositories;
 using Shared.Enums;
@@ -11,47 +9,20 @@ namespace BusinessLayer.Services
     {
         private readonly DashboardRepository _repository;
         private readonly GeneralSettingsService _generalSettingsService;
-        private readonly ICurrentUser _currentUser;
 
         public DashboardService(
             DashboardRepository repository,
-            GeneralSettingsService generalSettingsService,
-            ICurrentUser currentUser)
+            GeneralSettingsService generalSettingsService)
         {
             _repository = repository;
             _generalSettingsService = generalSettingsService;
-            _currentUser = currentUser;
         }
 
-        private bool HasFullAccess => _currentUser.HasPermission(Permissions.DashboardFull);
-        private bool HasReceptionAccess => _currentUser.HasPermission(Permissions.DashboardReception);
-        private bool HasFinancialAccess => _currentUser.HasPermission(Permissions.DashboardFinancial);
-        private bool HasOwnAccess => _currentUser.HasPermission(Permissions.DashboardOwn);
 
-        private bool HasAnyDashboardScope =>
-            HasFullAccess || HasReceptionAccess || HasFinancialAccess || HasOwnAccess;
 
-        private bool CanViewOperations => HasFullAccess || HasReceptionAccess || HasOwnAccess;
-        private bool CanViewFinancial => HasFullAccess || HasFinancialAccess;
-
-        /// <summary>
-        /// Mechanics only receive data scoped to their own employee record.
-        /// </summary>
-        private int? AssignedEmployeeId
+        public async Task<DashboardSummaryDTO> GetDashboardSummaryAsync(
+            SummaryStatisticsRequestDTO request, int? scopedEmployeeId = null)
         {
-            get
-            {
-                if (!HasOwnAccess || HasFullAccess)
-                    return null;
-
-                return _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-            }
-        }
-
-        public async Task<DashboardSummaryDTO> GetDashboardSummaryAsync(SummaryStatisticsRequestDTO request)
-        {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
 
             return new DashboardSummaryDTO
             {
@@ -59,51 +30,40 @@ namespace BusinessLayer.Services
                 RepairOperationsStatistics = await GetRepairOperationsStatisticsAsync(request),
                 FinancialSummary = await GetFinancialSummaryAsync(request),
                 InventoryOverview = await GetInventoryOverviewAsync(request),
-                RequiresAttention = await GetRequiresAttentionAsync(request)
+                RequiresAttention = await GetRequiresAttentionAsync(request, scopedEmployeeId)
             };
         }
 
-        public async Task<DashboardChartsActivityDTO> GetDashboardChartsActivityAsync(SummaryStatisticsRequestDTO request)
+        public async Task<DashboardChartsActivityDTO> GetDashboardChartsActivityAsync(
+            SummaryStatisticsRequestDTO request, int? scopedEmployeeId = null)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
-
             return new DashboardChartsActivityDTO
             {
                 RevenueChart = await GetRevenueChartAsync(request),
-                RecentActivities = await GetRecentActivitiesAsync(request)
+                RecentActivities = await GetRecentActivitiesAsync(request, scopedEmployeeId)
             };
         }
 
         public async Task<SummaryStatisticsDTO> SummaryStatistics(SummaryStatisticsRequestDTO request)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
 
             var range = await ResolveRangeAsync(request);
-            var stats = await _repository.GetSummaryStatistics(range, AssignedEmployeeId);
-            var includeFinancial = CanViewFinancial;
-            var includeOperations = CanViewOperations;
+            var stats = await _repository.GetSummaryStatistics(range);
+
 
             return new SummaryStatisticsDTO
             {
-                TotalRevenue = includeFinancial ? stats.TotalRevenue : 0,
-                TotalOutstandingInvoices = includeFinancial ? stats.TotalOutstandingInvoices : 0,
-                TotalActiveRepairs = includeOperations ? stats.TotalActiveRepairs : 0,
-                PendingApprovals = includeOperations ? stats.PendingApprovals : 0
+                TotalRevenue = stats.TotalRevenue,
+                TotalOutstandingInvoices = stats.TotalOutstandingInvoices,
+                TotalActiveRepairs = stats.TotalActiveRepairs,
+                PendingApprovals = stats.PendingApprovals
             };
         }
 
         public async Task<RepairOperationsStatisticsDTO> GetRepairOperationsStatisticsAsync(SummaryStatisticsRequestDTO request)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
-
-            if (!CanViewOperations)
-                return new RepairOperationsStatisticsDTO();
-
             var range = await ResolveRangeAsync(request);
-            var stats = await _repository.GetRepairOperationsStatisticsAsync(range, AssignedEmployeeId);
+            var stats = await _repository.GetRepairOperationsStatisticsAsync(range);
 
             return new RepairOperationsStatisticsDTO
             {
@@ -118,12 +78,6 @@ namespace BusinessLayer.Services
 
         public async Task<FinancialSummaryDTO> GetFinancialSummaryAsync(SummaryStatisticsRequestDTO request)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
-
-            if (!CanViewFinancial)
-                return new FinancialSummaryDTO();
-
             var range = await ResolveRangeAsync(request);
             var stats = await _repository.GetFinancialSummaryAsync(range);
 
@@ -138,38 +92,27 @@ namespace BusinessLayer.Services
 
         public async Task<InventoryOverviewDTO> GetInventoryOverviewAsync(SummaryStatisticsRequestDTO request)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
-
-            // Stock health belongs to operational staff (full access + reception).
-            // Purchase counts belong to full access and accounting.
-            var includeStock = HasFullAccess || HasReceptionAccess;
-            var includePurchases = HasFullAccess || HasFinancialAccess;
-            if (!includeStock && !includePurchases)
-                return new InventoryOverviewDTO();
 
             var range = await ResolveRangeAsync(request);
             var stats = await _repository.GetInventoryOverviewAsync(range);
 
             return new InventoryOverviewDTO
             {
-                LowStockPartsCount = includeStock ? stats.LowStockPartsCount : 0,
-                OutOfStockPartsCount = includeStock ? stats.OutOfStockPartsCount : 0,
-                PendingPurchasesCount = includePurchases ? stats.PendingPurchasesCount : 0
+                LowStockPartsCount = stats.LowStockPartsCount,
+                OutOfStockPartsCount = stats.OutOfStockPartsCount,
+                PendingPurchasesCount = stats.PendingPurchasesCount
             };
         }
 
-        public async Task<RequiresAttentionDTO> GetRequiresAttentionAsync(SummaryStatisticsRequestDTO request)
+        public async Task<RequiresAttentionDTO> GetRequiresAttentionAsync(
+            SummaryStatisticsRequestDTO request, int? scopedEmployeeId = null)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
-
             var range = await ResolveRangeAsync(request);
-            var stats = await _repository.GetRequiresAttentionAsync(range, AssignedEmployeeId);
+            var stats = await _repository.GetRequiresAttentionAsync(range, scopedEmployeeId);
 
-            var approvals = CanViewOperations ? stats.RepairOrdersAwaitingCustomerApprovalCount : 0;
-            var unpaidInvoices = CanViewFinancial ? stats.UnpaidCustomerInvoicesCount : 0;
-            var readyForDelivery = CanViewOperations ? stats.VehiclesReadyForDeliveryCount : 0;
+            var approvals = stats.RepairOrdersAwaitingCustomerApprovalCount;
+            var unpaidInvoices = stats.UnpaidCustomerInvoicesCount;
+            var readyForDelivery = stats.VehiclesReadyForDeliveryCount;
 
             return new RequiresAttentionDTO
             {
@@ -180,17 +123,11 @@ namespace BusinessLayer.Services
             };
         }
 
-        public async Task<List<RecentActivityDTO>> GetRecentActivitiesAsync(SummaryStatisticsRequestDTO request)
+        public async Task<List<RecentActivityDTO>> GetRecentActivitiesAsync(
+            SummaryStatisticsRequestDTO request, int? scopedEmployeeId = null)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
-
-            var allowedTypes = ResolveAllowedActivityTypes();
-            if (allowedTypes is { Count: 0 })
-                return new List<RecentActivityDTO>();
-
             var range = await ResolveRangeAsync(request);
-            var activities = await _repository.GetRecentActivitiesAsync(range, allowedTypes, AssignedEmployeeId);
+            var activities = await _repository.GetRecentActivitiesAsync(range, null, scopedEmployeeId);
 
             var dtos = new List<RecentActivityDTO>();
             foreach (var activity in activities)
@@ -210,56 +147,8 @@ namespace BusinessLayer.Services
             return dtos;
         }
 
-        /// <summary>
-        /// Returns null for unrestricted (full) access; otherwise the specific
-        /// activity categories allowed for the caller's dashboard scope.
-        /// </summary>
-        private IReadOnlyCollection<ActivityType>? ResolveAllowedActivityTypes()
-        {
-            if (HasFullAccess)
-                return null;
-
-            var allowed = new HashSet<ActivityType>();
-
-            if (HasReceptionAccess)
-            {
-                // Operational/customer/workflow activity only - no financial,
-                // payroll, or purchasing events.
-                allowed.Add(ActivityType.VehicleCheckedInForInspection);
-                allowed.Add(ActivityType.RepairOrderCreatedFromInspection);
-                allowed.Add(ActivityType.CustomerApprovedRepairEstimate);
-                allowed.Add(ActivityType.TechnicianStartedRepairWork);
-                allowed.Add(ActivityType.RepairCompleted);
-            }
-
-            if (HasOwnAccess)
-            {
-                // Assigned work only; records are scoped to the mechanic's orders.
-                allowed.Add(ActivityType.RepairOrderCreatedFromInspection);
-                allowed.Add(ActivityType.CustomerApprovedRepairEstimate);
-                allowed.Add(ActivityType.TechnicianStartedRepairWork);
-                allowed.Add(ActivityType.RepairCompleted);
-            }
-
-            if (HasFinancialAccess)
-            {
-                // Financial, invoice, payroll, and purchasing activity.
-                allowed.Add(ActivityType.CustomerInvoicePaidInFull);
-                allowed.Add(ActivityType.PartsPurchaseReceivedIntoStock);
-                allowed.Add(ActivityType.EmployeePayrollPaymentRecorded);
-            }
-
-            return allowed;
-        }
-
         public async Task<RevenueChartDTO> GetRevenueChartAsync(SummaryStatisticsRequestDTO request)
         {
-            if (!HasAnyDashboardScope)
-                throw new ForbiddenAccessException();
-
-            if (!CanViewFinancial)
-                return new RevenueChartDTO();
-
             var range = await ResolveRangeAsync(request);
             var payments = await _repository.GetRevenueChartDataAsync(range);
             var items = new List<RevenueChartItemDTO>();

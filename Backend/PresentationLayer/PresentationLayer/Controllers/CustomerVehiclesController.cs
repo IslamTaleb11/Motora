@@ -26,7 +26,7 @@ public class CustomerVehiclesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomerVehiclesManage)]
+    [Authorize(Policy = Permissions.CustomerVehiclesCreate)]
     public async Task<IActionResult> Create([FromBody] BusinessLayer.DTOs.Customers.CustomerVehicleCreateDTO dto)
     {
         var created = await _service.AddVehicleToCustomerAsync(dto.CustomerId, dto.VehicleId);
@@ -43,7 +43,7 @@ public class CustomerVehiclesController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.CustomerVehiclesManage)]
+    [Authorize(Policy = Permissions.CustomerVehiclesCreate)]
     public async Task<IActionResult> CreateVehicleAndLink([FromBody] BusinessLayer.DTOs.Vehicles.VehicleCreateMultipleDTO dto)
     {
         // DTO validation by [ApiController]

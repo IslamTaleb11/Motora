@@ -1,4 +1,4 @@
-﻿using BusinessLayer.DTOs.PaymentMethods;
+using BusinessLayer.DTOs.PaymentMethods;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Repositories;
 using Microsoft.EntityFrameworkCore;

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,6 +21,14 @@ namespace DataAccessLayer.Repositories
             _db = db;
             _stockReservationRepository = stockReservationRepository;
             _vehicleRepairRepository = vehicleRepairRepository;
+        }
+
+        public Task<bool> BelongsToEmployeeAsync(int repairOrderServiceEmployeeId, int employeeId)
+        {
+            return _db.RepairOrderServiceEmployees
+                .AnyAsync(serviceEmployee =>
+                    serviceEmployee.Id == repairOrderServiceEmployeeId &&
+                    serviceEmployee.EmployeeId == employeeId);
         }
 
         public async Task<bool> HasWorkSessionsAsync(int RepairOrderServiceEmployeeId)

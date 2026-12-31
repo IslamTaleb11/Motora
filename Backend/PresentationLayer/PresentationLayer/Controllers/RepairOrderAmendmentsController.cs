@@ -63,7 +63,7 @@ public sealed class RepairOrderAmendmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.RepairOrderAmendmentsManage)]
+    [Authorize(Policy = Permissions.RepairOrderAmendmentsCreate)]
     public async Task<IActionResult> Create([FromBody] RepairOrderAmendmentCreateDTO request)
     {
         if (!ModelState.IsValid)
@@ -93,7 +93,7 @@ public sealed class RepairOrderAmendmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.RepairOrderAmendmentsManage)]
+    [Authorize(Policy = Permissions.RepairOrderAmendmentsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] RepairOrderAmendmentUpdateDTO request)
     {
         if (!ModelState.IsValid)

@@ -13,6 +13,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-space-sm">
           <button
+            v-if="canExport"
             class="inline-flex h-9 items-center gap-space-xs rounded-lg bg-surface-container-lowest px-space-md text-label-lg text-on-surface shadow-sm transition-colors hover:bg-surface-container-low"
             type="button"
             @click="exportLedger"
@@ -211,7 +212,7 @@
               <td class="px-space-md py-3 text-right">
                 <div class="flex items-center justify-end gap-space-xs">
                   <button
-                    v-if="invoice.status === 'Unpaid'"
+                    v-if="invoice.status === 'Unpaid' && canRecordPayment"
                     class="inline-flex h-7 items-center gap-1 rounded bg-primary-container px-space-sm text-label-md text-on-primary shadow-sm transition-colors hover:bg-primary"
                     type="button"
                     @click.stop="selectInvoice(invoice)"
@@ -220,7 +221,7 @@
                     Record Payment
                   </button>
                   <button
-                    v-else-if="invoice.status === 'Cancelled'"
+                    v-else-if="invoice.status === 'Unpaid' || invoice.status === 'Cancelled'"
                     class="inline-flex h-7 items-center gap-1 rounded bg-surface-container px-space-sm text-label-md text-on-surface-variant transition-colors hover:bg-surface-container-high"
                     type="button"
                     @click.stop="selectInvoice(invoice)"
@@ -282,7 +283,7 @@
     </div>
 
     <div class="mb-space-lg grid grid-cols-1 gap-space-lg xl:grid-cols-12">
-      <section class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-md xl:col-span-6">
+      <section v-if="canRecordPayment" class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-md xl:col-span-6">
         <header class="flex items-center justify-between gap-space-sm bg-surface-container-low p-space-md">
           <div class="flex items-center gap-space-sm">
             <span class="flex h-8 w-8 items-center justify-center rounded bg-primary-container text-on-primary">
@@ -351,7 +352,7 @@
             <button
               class="flex h-9 items-center gap-1.5 rounded-lg bg-primary-container px-space-lg text-label-lg text-on-primary shadow-sm transition-colors hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
               type="button"
-              :disabled="selectedInvoice.status === 'Paid' || paymentSubmitting"
+              :disabled="selectedInvoice.status === 'Paid' || paymentSubmitting || !canRecordPayment || !canViewPaymentMethods"
               @click="submitPayment"
             >
               <span v-if="paymentSubmitting" class="material-symbols-outlined animate-spin text-[18px]">progress_activity</span>
@@ -365,7 +366,7 @@
         </div>
       </section>
 
-      <section class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-md xl:col-span-6">
+      <section class="flex flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-md" :class="canRecordPayment ? 'xl:col-span-6' : 'xl:col-span-12'">
         <header class="flex items-center justify-between gap-space-sm bg-surface-container-low p-space-md">
           <div class="flex min-w-0 items-center gap-space-sm">
             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded bg-surface-container-high text-primary-container">
@@ -617,9 +618,17 @@ import { getCompletedRepairInvoices, getCompletedRepairInvoicesStatistics, getRe
 import { recordRepairOrderInvoicePayment } from '../api/repairOrderPayments.js'
 import { getPaymentMethods } from '../api/paymentMethods.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { downloadCsv } from '../utils/downloadCsv.js'
 import { formatDateTime as formatConfiguredDateTime } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
+
+const { hasPermission } = useCurrentUser()
+const canViewInvoices = computed(() => hasPermission(PERMISSIONS.InvoicesView))
+const canExport = computed(() => hasPermission(PERMISSIONS.InvoicesExport))
+const canRecordPayment = computed(() => hasPermission(PERMISSIONS.RepairOrderPaymentsRecord))
+const canViewPaymentMethods = computed(() => hasPermission(PERMISSIONS.PaymentMethodsView))
 
 const invoices = ref([])
 
@@ -714,9 +723,11 @@ watch(() => selectedInvoice.value?.invoiceId, () => {
 })
 
 onMounted(() => {
-  loadInvoices()
-  loadStatistics()
-  loadPaymentMethods()
+  if (canViewInvoices.value) {
+    loadInvoices()
+    loadStatistics()
+  }
+  if (canRecordPayment.value && canViewPaymentMethods.value) loadPaymentMethods()
   window.addEventListener('keydown', handleInvoiceKeydown)
 })
 
@@ -728,6 +739,10 @@ onBeforeUnmount(() => {
 })
 
 async function loadInvoices(targetPage = pageNumber.value) {
+  if (!canViewInvoices.value) {
+    invoicesLoading.value = false
+    return
+  }
   const requestVersion = ++invoiceRequestVersion
   pageNumber.value = targetPage
   invoicesLoading.value = true
@@ -760,6 +775,10 @@ async function loadInvoices(targetPage = pageNumber.value) {
 }
 
 async function loadStatistics() {
+  if (!canViewInvoices.value) {
+    statisticsLoading.value = false
+    return
+  }
   statisticsLoading.value = true
   statisticsError.value = ''
   try {
@@ -783,6 +802,10 @@ async function loadStatistics() {
 }
 
 async function loadSelectedInvoiceDetails() {
+  if (!canViewInvoices.value) {
+    invoiceDetailsLoading.value = false
+    return
+  }
   const invoice = selectedInvoice.value
   const requestVersion = ++detailsRequestVersion
   invoiceDetails.value = null
@@ -818,6 +841,10 @@ function paymentMethodIcon(name = '') {
 }
 
 async function loadPaymentMethods() {
+  if (!canRecordPayment.value || !canViewPaymentMethods.value) {
+    paymentMethods.value = []
+    return
+  }
   try {
     const response = await getPaymentMethods({ isActive: true })
     if (!Array.isArray(response)) throw new Error('Invalid payment methods response.')
@@ -971,6 +998,10 @@ function resetPaymentForm() {
 }
 
 async function submitPayment() {
+  if (!canRecordPayment.value || !canViewPaymentMethods.value) {
+    paymentError.value = 'You do not have permission to record customer payments.'
+    return
+  }
   const invoice = selectedInvoice.value
   if (!invoice || invoice.status !== 'Unpaid' || paymentSubmitting.value) return
   if (!selectedPaymentMethod.value || !Number.isInteger(selectedPaymentMethod.value.id)) {
@@ -996,7 +1027,7 @@ async function submitPayment() {
 }
 
 async function openInvoiceModal(invoice) {
-  if (!invoice) return
+  if (!canViewInvoices.value || !invoice) return
   selectedInvoiceId.value = invoice.invoiceId
   invoiceModalOpen.value = true
   invoiceModalLoading.value = true
@@ -1017,6 +1048,7 @@ function closeInvoiceModal() {
 }
 
 async function printInvoiceModal() {
+  if (!canViewInvoices.value) return
   const invoiceId = Number(readField(invoiceModalDetails.value, 'InvoiceId')) || selectedInvoice.value?.invoiceId
   if (!invoiceId) return
   try {
@@ -1046,6 +1078,7 @@ async function printSelectedInvoice() {
 }
 
 async function exportLedger() {
+  if (!canExport.value) return
   try {
     await downloadCsv('/repair-order-invoices/export/csv', 'completed-repairs-ledger.csv')
     toast.success('Invoice ledger exported')

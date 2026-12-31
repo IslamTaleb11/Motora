@@ -1,6 +1,4 @@
-using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.Inspections;
-using BusinessLayer.Exceptions;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Models;
 using DataAccessLayer.Repositories;
@@ -17,11 +15,10 @@ public class VehicleInspectionService
     private readonly PartService _partService;
     private readonly ServiceService _serviceService;
     private readonly GeneralSettingsService _generalSettingsService;
-    private readonly ICurrentUser _currentUser;
 
     public VehicleInspectionService(VehicleInspectionRepository repo, VehicleCheckInService checkInService,
         EmployeeService employeeService, InspectionItemService inspectionItemService, PartService partService, ServiceService serviceService,
-        GeneralSettingsService generalSettingsService, ICurrentUser currentUser)
+        GeneralSettingsService generalSettingsService)
     {
 
         _repo = repo;
@@ -31,36 +28,12 @@ public class VehicleInspectionService
         _generalSettingsService = generalSettingsService;
         _partService = partService;
         _serviceService = serviceService;
-        _currentUser = currentUser;
-    }
-
-    private bool IsMechanic => _currentUser.HasRole("Mechanic");
-
-    private int? MechanicScopeEmployeeId
-    {
-        get
-        {
-            if (!IsMechanic)
-                return null;
-            return _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-        }
-    }
-
-    private void EnsureInspectionAccess(VehicleInspection inspection)
-    {
-        if (!IsMechanic)
-            return;
-        var employeeId = _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-        if (inspection.MechanicId != employeeId)
-            throw new ForbiddenAccessException();
     }
 
     private async Task<(bool IsValid, VehicleInspectionReponse.enVehicleInspectionResponse Response, int? MechanicId)> _implementChecksAndValidation(
         CreateVehicleInspectionRequest request, int userId, int? employeeId)
     {
-        var mechanicId = IsMechanic
-            ? (_currentUser.EmployeeId ?? throw new ForbiddenAccessException())
-            : (employeeId ?? await _employeeService.GetEmployeeIdByUserIdAsync(userId));
+        var mechanicId = employeeId ?? await _employeeService.GetEmployeeIdByUserIdAsync(userId);
         if (!mechanicId.HasValue)
         {
             return (false, VehicleInspectionReponse.enVehicleInspectionResponse.mechanicNotFound, null);
@@ -185,8 +158,9 @@ public class VehicleInspectionService
         var timeZone = TimeZoneInfo.FindSystemTimeZoneById(settings.TimeZoneId);
         var todayStartUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localToday, DateTimeKind.Unspecified), timeZone);
         var tomorrowStartUtc = TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localToday.AddDays(1), DateTimeKind.Unspecified), timeZone);
+        
         var (total, today, awaiting, inProgress) = await _repo.GetStatsAsync(
-            todayStartUtc, tomorrowStartUtc, MechanicScopeEmployeeId);
+            todayStartUtc, tomorrowStartUtc);
 
         return new InspectionStatsDTO
         {
@@ -197,11 +171,11 @@ public class VehicleInspectionService
         };
     }
 
-    public async Task<(List<InspectionReadDTO> Items, int TotalCount)> GetInspectionsAsync(InspectionQueryDTO query)
+    public async Task<(List<InspectionReadDTO> Items, int TotalCount)> GetInspectionsAsync(
+        InspectionQueryDTO query)
     {
         var filter = ToFilter(query);
-        if (MechanicScopeEmployeeId.HasValue)
-            filter.MechanicId = MechanicScopeEmployeeId;
+        
         var (models, total) = await _repo.GetInspectionsAsync(
             filter, query.Page, query.PageSize);
 
@@ -213,8 +187,6 @@ public class VehicleInspectionService
         var inspection = await _repo.GetByIdAsync(id);
         if (inspection == null)
             return null;
-
-        EnsureInspectionAccess(inspection);
 
         return new VehicleInspectionDetailsDTO
         {
@@ -271,10 +243,6 @@ public class VehicleInspectionService
         var inspection = await _repo.GetForUpdateAsync(id);
         if (inspection == null)
             return VehicleInspectionReponse.enVehicleInspectionResponse.vehicleInspectionNotFound;
-
-        EnsureInspectionAccess(inspection);
-        if (IsMechanic && request.MechanicId != _currentUser.EmployeeId)
-            throw new ForbiddenAccessException();
 
         if (inspection.Status == (byte)InspectionStatusEnum.enStatus.Completed ||
             inspection.Status == (byte)InspectionStatusEnum.enStatus.Cancelled)
@@ -333,8 +301,6 @@ public class VehicleInspectionService
         if (inspection == null)
             return VehicleInspectionReponse.enVehicleInspectionResponse.vehicleInspectionNotFound;
 
-        EnsureInspectionAccess(inspection);
-
         if (!allowedStatuses.Contains((InspectionStatusEnum.enStatus)inspection.Status))
             return VehicleInspectionReponse.enVehicleInspectionResponse.badRequest;
 
@@ -367,22 +333,21 @@ public class VehicleInspectionService
         return VehicleInspectionReponse.enVehicleInspectionResponse.validationSuccess;
     }
 
-    public async Task<(List<InspectionReadDTO> Items, int TotalCount)> SearchInspectionsAsync(InspectionSearchDTO query)
+    public async Task<(List<InspectionReadDTO> Items, int TotalCount)> SearchInspectionsAsync(
+        InspectionSearchDTO query)
     {
         var filter = ToFilter(query);
-        if (MechanicScopeEmployeeId.HasValue)
-            filter.MechanicId = MechanicScopeEmployeeId;
+        
         var (models, total) = await _repo.SearchInspectionsAsync(
             query.SearchTerm!, filter, query.Page, query.PageSize);
 
         return (await MapAsync(models), total);
     }
 
-    public async Task<int> CountInspectionsAsync(InspectionCountQueryDTO query)
+    public async Task<int> CountInspectionsAsync(
+        InspectionCountQueryDTO query)
     {
         var filter = ToFilter(query);
-        if (MechanicScopeEmployeeId.HasValue)
-            filter.MechanicId = MechanicScopeEmployeeId;
         return await _repo.CountInspectionsAsync(filter);
     }
 

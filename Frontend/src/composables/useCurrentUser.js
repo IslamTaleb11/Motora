@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { getAccessToken } from '../api/tokens.js'
 import { getCurrentUser } from '../api/users.js'
 import {
+  PERMISSIONS,
   normalizePermissions,
   getRolePermissions,
   hasPermission as permissionGranted,
@@ -11,8 +12,9 @@ import {
 
 // GET /api/users/me returns the signed-in user's basic profile
 // (UserId, EmployeeId, RoleId, FirstName, LastName, Email, Role, IsActive,
-// Permissions). The role, employee id, and permission claims also come from
-// the access token, which is used as a fallback when the API omits them.
+// Permissions). The role and employee id also come from the access token,
+// which is used as a fallback when the API omits them. Permissions are always
+// resolved from the role mapping, matching the backend's RolePermissions map.
 
 const NAME_ID_KEYS = [
   'nameid',
@@ -25,12 +27,6 @@ const ROLE_KEYS = [
   'roles',
   'http://schemas.microsoft.com/ws/2008/06/identity/claims/role',
 ]
-const PERMISSION_KEYS = [
-  'permission',
-  'permissions',
-  'http://schemas.microsoft.com/ws/2008/06/identity/claims/permission',
-]
-
 function decodeBase64Url(value) {
   const normalized = value.replace(/-/g, '+').replace(/_/g, '/')
   const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=')
@@ -53,15 +49,12 @@ export function readTokenClaims(token = getAccessToken()) {
       return null
     }
     const userId = Number(pick(NAME_ID_KEYS))
-    const permissions = PERMISSION_KEYS
-      .flatMap((key) => normalizePermissions(payload[key]))
     return {
       userId: Number.isInteger(userId) && userId > 0 ? userId : null,
       role: pick(ROLE_KEYS),
       roleId: payload.role_id != null ? Number(payload.role_id) : null,
       employeeId: payload.employee_id != null ? Number(payload.employee_id) : null,
       emailVerifiedAt: payload.email_verified_at || null,
-      permissions: Array.from(new Set(permissions.map((value) => value.toLowerCase()))),
     }
   } catch {
     return null
@@ -90,6 +83,16 @@ function load(force = false) {
   const token = getAccessToken()
   claims.value = readTokenClaims(token)
   if (!force && token && loadedToken === token) return Promise.resolve(user.value)
+  // /api/users/me requires AccountViewOwnProfile. For roles without it,
+  // resolve the display name/role from the JWT claims instead of issuing a
+  // request that would return 403 and redirect to /access-denied.
+  const effective = getRolePermissions(claims.value?.role)
+  if (!permissionGranted(PERMISSIONS.AccountViewOwnProfile, { role: claims.value?.role, permissions: effective })) {
+    user.value = null
+    loadedToken = token
+    error.value = ''
+    return Promise.resolve(null)
+  }
   // Single flight: a refresh or a remount while the request is pending
   // joins the running call instead of sending /users/me twice.
   if (inflight) return inflight
@@ -128,11 +131,16 @@ export function useCurrentUser() {
   const isEmailVerified = computed(() => Boolean(claims.value?.emailVerifiedAt))
 
   const permissions = computed(() => {
-    const claimPermissions = normalizePermissions(claims.value?.permissions)
-    if (claimPermissions.length > 0) return claimPermissions
+    // Merge role-based permissions with the API list so an older backend whose
+    // /users/me response omits recently added permissions cannot hide UI sections
+    // that this frontend's role map grants. Deduplicate case-insensitively.
+    const roleBased = getRolePermissions(role.value)
     const userPermissions = normalizePermissions(user.value?.permissions ?? user.value?.Permissions)
-    if (userPermissions.length > 0) return userPermissions
-    return getRolePermissions(role.value)
+    const merged = new Map()
+    for (const permission of [...roleBased, ...userPermissions]) {
+      merged.set(permission.toLowerCase(), permission)
+    }
+    return Array.from(merged.values())
   })
 
   const authContext = computed(() => ({

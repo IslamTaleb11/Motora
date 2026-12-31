@@ -32,14 +32,14 @@
         </div>
 
         <div class="flex items-center gap-space-sm">
-          <button class="flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-low text-on-surface transition-colors hover:bg-surface-container" type="button" @click="openEditVehicle">
+          <button v-if="canManageVehicles" class="flex h-9 items-center gap-1.5 rounded-lg bg-surface-container-low text-on-surface transition-colors hover:bg-surface-container" type="button" @click="openEditVehicle">
             <span class="material-symbols-outlined text-headline-md text-secondary">edit</span>
             Edit Vehicle
           </button>
         </div>
       </section>
 
-      <div class="flex items-center gap-space-sm overflow-x-auto pb-1 text-nowrap">
+      <div v-if="canManageVehicles" class="flex items-center gap-space-sm overflow-x-auto pb-1 text-nowrap">
         <button class="h-8 rounded-lg bg-surface-container-lowest px-space-md text-label-sm text-on-surface shadow-sm transition-colors hover:bg-surface-container-low" type="button" @click="openLinkCustomer">
           <span class="material-symbols-outlined mr-1.5 text-[16px] text-primary">person_add</span>
           Add Associated Customers
@@ -107,7 +107,7 @@
                 </div>
                 <p class="mt-0.5 text-body-sm text-secondary">Multiple entities associated for flexible invoicing</p>
               </div>
-              <button class="flex h-8 items-center gap-1 rounded-lg bg-surface-container-low px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-surface-container" type="button" @click="openLinkCustomer">
+              <button v-if="canManageVehicles" class="flex h-8 items-center gap-1 rounded-lg bg-surface-container-low px-space-md text-label-md font-semibold text-primary transition-colors hover:bg-surface-container" type="button" @click="openLinkCustomer">
                 <span class="material-symbols-outlined text-[16px]">person_add</span>
                 Add
               </button>
@@ -280,13 +280,13 @@
     </template>
   </section>
   <VehicleFormDrawer
-    :open="Boolean(editingVehicle)"
+    :open="Boolean(editingVehicle) && canManageVehicles"
     :vehicle="editingVehicle"
     :vehicle-id="route.params.id"
     @close="closeEditVehicle"
     @saved="handleVehicleSaved"
   />
-  <div v-if="linkCustomerModalOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="link-customer-title" @click.self="closeLinkCustomer">
+  <div v-if="linkCustomerModalOpen && canManageVehicles" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="link-customer-title" @click.self="closeLinkCustomer">
     <section class="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-surface-container-lowest shadow-2xl">
       <header class="flex items-start justify-between gap-space-md border-b border-outline-variant/30 bg-surface-container-low p-space-lg">
         <div>
@@ -302,6 +302,7 @@
       </header>
       <div class="min-h-0 flex-1 overflow-y-auto p-space-lg">
         <CustomerPicker
+          v-if="canViewCustomers"
           v-model="customerToLink"
           :exclude-ids="associatedCustomerIds"
         />
@@ -323,6 +324,8 @@ import { useRoute } from 'vue-router'
 import http from '../api/http.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import {
   formatDate as formatConfiguredDate,
   formatDateTime as formatConfiguredDateTime,
@@ -336,6 +339,9 @@ import VehicleFormDrawer from '../components/vehicles/VehicleFormDrawer.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 
 const route = useRoute()
+const { hasPermission } = useCurrentUser()
+const canManageVehicles = computed(() => hasPermission(PERMISSIONS.VehiclesManage))
+const canViewCustomers = computed(() => hasPermission(PERMISSIONS.CustomersView))
 const vehicle = ref(null)
 const vehicleLoading = ref(false)
 const vehicleError = ref('')
@@ -549,6 +555,7 @@ function arrayValue(keys) {
 }
 
 function openLinkCustomer() {
+  if (!canManageVehicles.value || !canViewCustomers.value) return
   customerToLink.value = []
   linkCustomerModalOpen.value = true
 }
@@ -560,7 +567,7 @@ function closeLinkCustomer() {
 }
 
 async function linkSelectedCustomer() {
-  if (linkingCustomer.value) return
+  if (!canManageVehicles.value || linkingCustomer.value) return
   const selectedCustomers = customerToLink.value
   const customerIds = [...new Set(selectedCustomers.map((customer) => Number(customer.id)))]
   const vehicleId = Number(route.params.id)
@@ -765,6 +772,7 @@ function closeEditVehicle() {
 }
 
 function openEditVehicle() {
+  if (!canManageVehicles.value) return
   editingVehicle.value = vehicle.value
 }
 

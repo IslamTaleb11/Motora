@@ -120,7 +120,7 @@ public class PaymentMethodsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PaymentMethodsManage)]
+    [Authorize(Policy = Permissions.PaymentMethodsCreate)]
     public async Task<IActionResult> Create([FromBody] PaymentMethodCreateDTO dto)
     {
         var (response, paymentMethod) = await _service.CreateAsync(dto);
@@ -145,7 +145,7 @@ public class PaymentMethodsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PaymentMethodsManage)]
+    [Authorize(Policy = Permissions.PaymentMethodsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] PaymentMethodUpdateDTO dto)
     {
         var (response, paymentMethod) = await _service.UpdateAsync(id, dto);
@@ -171,7 +171,7 @@ public class PaymentMethodsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.PaymentMethodsManage)]
+    [Authorize(Policy = Permissions.PaymentMethodsStatus)]
     public async Task<IActionResult> UpdateStatus(int id, [FromBody] PaymentMethodStatusUpdateDTO dto)
     {
         var (response, paymentMethod) = await _service.UpdateStatusAsync(id, dto.IsActive);

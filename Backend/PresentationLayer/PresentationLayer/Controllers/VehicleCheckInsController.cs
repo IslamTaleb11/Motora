@@ -200,7 +200,7 @@ public class VehicleCheckInsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehicleCheckInsManage)]
+    [Authorize(Policy = Permissions.VehicleCheckInsCreate)]
     public async Task<IActionResult> Create([FromBody] CheckInCreateDTO dto)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -239,7 +239,7 @@ public class VehicleCheckInsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehicleCheckInsManage)]
+    [Authorize(Policy = Permissions.VehicleCheckInsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] CheckInUpdateDTO dto)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid check-in id" });
@@ -269,6 +269,7 @@ public class VehicleCheckInsController : ControllerBase
     }
 
     [HttpPost("{id:int}/damage-images")]
+    [Consumes("multipart/form-data")]
     [SwaggerOperation(Summary = "UploadDamageImage endpoint", Description = "Executes the UploadDamageImage endpoint.")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -277,10 +278,12 @@ public class VehicleCheckInsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [RequestSizeLimit(12 * 1024 * 1024)]
-    [Authorize(Policy = Permissions.VehicleCheckInsManage)]
-    public async Task<IActionResult> UploadDamageImage(int id, [FromForm] IFormFile? file, [FromForm] string? description)
+    [Authorize(Policy = Permissions.VehicleCheckInsEdit)]
+    public async Task<IActionResult> UploadDamageImage(int id, [FromForm] UploadDamageImageForm form)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid check-in id" });
+        var file = form.File;
+        var description = form.Description;
         if (file == null || file.Length == 0) return BadRequest(new { Message = "No image provided" });
 
         await using var stream = file.OpenReadStream();
@@ -311,7 +314,7 @@ public class VehicleCheckInsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.VehicleCheckInsManage)]
+    [Authorize(Policy = Permissions.VehicleCheckInsDelete)]
     public async Task<IActionResult> DeleteDamageImage(int id, int imageId)
     {
         if (id <= 0 || imageId <= 0) return BadRequest(new { Message = "Invalid ids" });
@@ -322,4 +325,10 @@ public class VehicleCheckInsController : ControllerBase
 
         return Ok(new { Message = "Image deleted" });
     }
+}
+
+public sealed class UploadDamageImageForm
+{
+    public IFormFile? File { get; set; }
+    public string? Description { get; set; }
 }

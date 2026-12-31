@@ -542,10 +542,17 @@ import { createPartsPurchase, getActiveSuppliers } from '../api/partsPurchases.j
 import { getSupplierParts, searchSupplierParts } from '../api/supplierParts.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatDate as formatConfiguredDate, todayDateKey } from '../utils/dateTime.js'
 import { formatCurrency as formatConfiguredCurrency } from '../utils/format.js'
 
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canViewSuppliers = computed(() => hasPermission(PERMISSIONS.SuppliersView))
+const canViewCategories = computed(() => hasPermission(PERMISSIONS.PartCategoriesView))
+const canViewBrands = computed(() => hasPermission(PERMISSIONS.PartBrandsView))
+const canViewSupplierParts = computed(() => hasPermission(PERMISSIONS.SupplierPartsView))
 const suppliers = ref([])
 const categories = ref([])
 const brands = ref([])
@@ -760,9 +767,9 @@ async function loadLookups() {
   lookupsError.value = ''
   try {
     const [supplierRecords, categoryRecords, brandRecords] = await Promise.all([
-      loadAllPages((pageNumber, pageSize) => getActiveSuppliers({ pageNumber, pageSize })),
-      loadAllPages((pageNumber, pageSize) => getPartCategories({ PageNumber: pageNumber, PageSize: pageSize })),
-      loadAllPages((pageNumber, pageSize) => getPartBrands({ PageNumber: pageNumber, PageSize: pageSize })),
+      canViewSuppliers.value ? loadAllPages((pageNumber, pageSize) => getActiveSuppliers({ pageNumber, pageSize })) : Promise.resolve([]),
+      canViewCategories.value ? loadAllPages((pageNumber, pageSize) => getPartCategories({ PageNumber: pageNumber, PageSize: pageSize })) : Promise.resolve([]),
+      canViewBrands.value ? loadAllPages((pageNumber, pageSize) => getPartBrands({ PageNumber: pageNumber, PageSize: pageSize })) : Promise.resolve([]),
     ])
     if (currentRequestId !== lookupRequestId.value) return
     suppliers.value = supplierRecords.map(normalizeSupplier).filter((supplier) => supplier.id > 0 && supplier.name)
@@ -777,6 +784,14 @@ async function loadLookups() {
 }
 
 async function loadSupplierParts(supplierId = Number(purchase.supplierId)) {
+  if (!canViewSupplierParts.value) {
+    supplierParts.value = []
+    supplierPartsLoading.value = false
+    supplierPartsError.value = ''
+    supplierPartsTotalCount.value = 0
+    supplierPartsTotalPages.value = 0
+    return
+  }
   const requestId = ++supplierPartsRequestId.value
   if (!supplierId) {
     supplierParts.value = []

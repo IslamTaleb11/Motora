@@ -147,7 +147,7 @@ public class AppointmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.AppointmentsManage)]
+    [Authorize(Policy = Permissions.AppointmentsCreate)]
     public async Task<IActionResult> Create([FromBody] AppointmentCreateDTO dto)
     {
         if (!ModelState.IsValid) return BadRequest(ModelState);
@@ -178,7 +178,7 @@ public class AppointmentsController : ControllerBase
     [ProducesResponseType(StatusCodes.Status409Conflict)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
-    [Authorize(Policy = Permissions.AppointmentsManage)]
+    [Authorize(Policy = Permissions.AppointmentsEdit)]
     public async Task<IActionResult> Update(int id, [FromBody] AppointmentUpdateDTO dto)
     {
         if (id <= 0) return BadRequest(new { Message = "Invalid appointment id" });

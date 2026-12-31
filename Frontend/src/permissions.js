@@ -4,154 +4,278 @@
 
 export const PERMISSIONS = Object.freeze({
   // Dashboard
-  DashboardView: 'dashboard.view',
-  DashboardFull: 'dashboard.full',
-  DashboardReception: 'dashboard.reception',
-  DashboardOwn: 'dashboard.own',
-  DashboardFinancial: 'dashboard.financial',
+  DashboardView: 'Dashboard.ViewOperationalStatistics',
+  DashboardAppointments: 'Dashboard.ViewAppointments',
+  DashboardVehicleStatuses: 'Dashboard.ViewVehicleStatuses',
+  DashboardRevenue: 'Dashboard.ViewRevenue',
+  DashboardExpenses: 'Dashboard.ViewExpenses',
+  DashboardProfit: 'Dashboard.ViewProfit',
+  DashboardPayrollStatistics: 'Dashboard.ViewPayrollStatistics',
+  DashboardInventoryValuation: 'Dashboard.ViewInventoryValuation',
+  DashboardMechanicPerformance: 'Dashboard.ViewMechanicPerformance',
+
+  // UsersRoles
+  UsersView: 'UsersRoles.ViewUsers',
+  UsersCreate: 'UsersRoles.CreateUsers',
+  UsersEdit: 'UsersRoles.EditUsers',
+  UsersDelete: 'UsersRoles.DeleteUsers',
+  UsersAssignRoles: 'UsersRoles.AssignRoles',
+
+  // Employees
+  EmployeesView: 'Employees.ViewEmployees',
+  EmployeesCreate: 'Employees.CreateEmployees',
+  EmployeesEdit: 'Employees.EditEmployees',
+  EmployeesDelete: 'Employees.DeleteEmployees',
+  EmployeesOwnProfile: 'Employees.ViewOwnProfile',
+  EmployeesExport: 'Employees.ExportEmployees',
 
   // Customers
-  CustomersView: 'customers.view',
-  CustomersManage: 'customers.manage',
-  CustomersExport: 'customers.export',
+  CustomersView: 'Customers.ViewCustomers',
+  CustomersCreate: 'Customers.CreateCustomers',
+  CustomersEdit: 'Customers.EditCustomers',
+  CustomersDelete: 'Customers.DeleteCustomers',
+  CustomersExport: 'Customers.ExportCustomers',
 
-  // Customer complaints
-  CustomerComplaintsView: 'customer-complaints.view',
-  CustomerComplaintsManage: 'customer-complaints.manage',
-  CustomerComplaintsExport: 'customer-complaints.export',
+  // CustomerComplaints
+  CustomerComplaintsView: 'CustomerComplaints.ViewComplaints',
+  CustomerComplaintsCreate: 'CustomerComplaints.CreateComplaints',
+  CustomerComplaintsEdit: 'CustomerComplaints.EditComplaints',
+  CustomerComplaintsDelete: 'CustomerComplaints.DeleteComplaints',
+  CustomerComplaintsExport: 'CustomerComplaints.ExportComplaints',
 
-  // Customer vehicles
-  CustomerVehiclesView: 'customer-vehicles.view',
-  CustomerVehiclesManage: 'customer-vehicles.manage',
+  // CustomerVehicles
+  CustomerVehiclesView: 'CustomerVehicles.ViewCustomerVehicles',
+  CustomerVehiclesCreate: 'CustomerVehicles.CreateCustomerVehicles',
+  CustomerVehiclesEdit: 'CustomerVehicles.EditCustomerVehicles',
 
   // Vehicles
-  VehiclesView: 'vehicles.view',
-  VehiclesManage: 'vehicles.manage',
-  VehiclesExport: 'vehicles.export',
+  VehiclesView: 'Vehicles.ViewVehicles',
+  VehiclesCreate: 'Vehicles.CreateVehicles',
+  VehiclesEdit: 'Vehicles.EditVehicles',
+  VehiclesDelete: 'Vehicles.DeleteVehicles',
+  VehiclesExport: 'Vehicles.ExportVehicles',
 
   // Appointments
-  AppointmentsView: 'appointments.view',
-  AppointmentsManage: 'appointments.manage',
-  AppointmentsExport: 'appointments.export',
+  AppointmentsView: 'Appointments.ViewAppointments',
+  AppointmentsCreate: 'Appointments.CreateAppointments',
+  AppointmentsEdit: 'Appointments.EditAppointments',
+  AppointmentsCancel: 'Appointments.CancelAppointments',
+  AppointmentsDelete: 'Appointments.DeleteAppointments',
+  AppointmentsExport: 'Appointments.ExportAppointments',
 
-  // Vehicle check-ins
-  VehicleCheckInsView: 'vehicle-checkins.view',
-  VehicleCheckInsManage: 'vehicle-checkins.manage',
-  VehicleCheckInsExport: 'vehicle-checkins.export',
+  // VehicleCheckIns
+  VehicleCheckInsView: 'VehicleCheckIns.ViewCheckIns',
+  VehicleCheckInsCreate: 'VehicleCheckIns.CreateCheckIns',
+  VehicleCheckInsEdit: 'VehicleCheckIns.EditCheckIns',
+  VehicleCheckInsCancel: 'VehicleCheckIns.CancelCheckIns',
+  VehicleCheckInsDelete: 'VehicleCheckIns.DeleteCheckIns',
+  VehicleCheckInsExport: 'VehicleCheckIns.ExportCheckIns',
 
   // Inspections
-  InspectionsView: 'inspections.view',
-  InspectionsManage: 'inspections.manage',
-  InspectionsStatus: 'inspections.status',
-  InspectionsExport: 'inspections.export',
+  InspectionsView: 'Inspections.ViewInspections',
+  InspectionsCreate: 'Inspections.CreateInspections',
+  InspectionsEdit: 'Inspections.EditInspections',
+  InspectionsComplete: 'Inspections.CompleteInspections',
+  InspectionsDelete: 'Inspections.DeleteInspections',
+  InspectionsExport: 'Inspections.ExportInspections',
+  InspectionsStatus: 'Inspections.UpdateInspectionStatus',
 
-  // Inspection items
-  InspectionItemsView: 'inspection-items.view',
-  InspectionItemsManage: 'inspection-items.manage',
-  InspectionItemsExport: 'inspection-items.export',
+  // InspectionItems
+  InspectionItemsView: 'InspectionItems.ViewInspectionItems',
+  InspectionItemsCreate: 'InspectionItems.CreateInspectionItems',
+  InspectionItemsEdit: 'InspectionItems.EditInspectionItems',
+  InspectionItemsDelete: 'InspectionItems.DeleteInspectionItems',
+  InspectionItemsExport: 'InspectionItems.ExportInspectionItems',
 
-  // Repair orders
-  RepairOrdersView: 'repair-orders.view',
-  RepairOrdersCreate: 'repair-orders.create',
-  RepairOrdersUpdate: 'repair-orders.update',
-  RepairOrdersStatus: 'repair-orders.status',
-  RepairOrdersAssign: 'repair-orders.assign',
-  RepairOrdersExport: 'repair-orders.export',
+  // RepairOrders
+  RepairOrdersView: 'RepairOrders.ViewRepairOrders',
+  RepairOrdersCreate: 'RepairOrders.CreateRepairOrders',
+  RepairOrdersEditCustomerDetails: 'RepairOrders.EditCustomerDetails',
+  RepairOrdersEditRepairDescription: 'RepairOrders.EditRepairDescription',
+  RepairOrdersManageRepairServices: 'RepairOrders.ManageRepairServices',
+  RepairOrdersEditLaborEstimates: 'RepairOrders.EditLaborEstimates',
+  RepairOrdersAssignMechanics: 'RepairOrders.AssignMechanics',
+  RepairOrdersInternalApproval: 'RepairOrders.InternalApproval',
+  RepairOrdersRecordCustomerDecision: 'RepairOrders.RecordCustomerDecision',
+  RepairOrdersRequestCancellation: 'RepairOrders.RequestCancellation',
+  RepairOrdersCancel: 'RepairOrders.CancelRepairOrder',
+  RepairOrdersComplete: 'RepairOrders.CompleteRepairOrder',
+  RepairOrdersDelete: 'RepairOrders.DeleteRepairOrder',
+  RepairOrdersHistory: 'RepairOrders.ViewRepairHistory',
+  RepairOrdersExport: 'RepairOrders.ExportRepairOrders',
+  RepairOrdersUpdate: 'RepairOrders.UpdateRepairOrder',
+  RepairOrdersStatus: 'RepairOrders.UpdateRepairOrderStatus',
+  RepairOrdersAssign: 'RepairOrders.AssignRepairOrder',
 
-  // Repair order amendments
-  RepairOrderAmendmentsView: 'repair-order-amendments.view',
-  RepairOrderAmendmentsManage: 'repair-order-amendments.manage',
-  RepairOrderAmendmentsStatus: 'repair-order-amendments.status',
-  RepairOrderAmendmentsAssign: 'repair-order-amendments.assign',
+  // RepairOrderAmendments
+  RepairOrderAmendmentsView: 'RepairOrderAmendments.ViewAmendments',
+  RepairOrderAmendmentsCreate: 'RepairOrderAmendments.CreateAmendment',
+  RepairOrderAmendmentsEdit: 'RepairOrderAmendments.UpdateAmendment',
+  RepairOrderAmendmentsStatus: 'RepairOrderAmendments.UpdateAmendmentStatus',
+  RepairOrderAmendmentsAssign: 'RepairOrderAmendments.AssignAmendment',
 
-  // Vehicle repairs workflow
-  VehicleRepairsManage: 'vehicle-repairs.manage',
+  // VehicleRepairs
+  VehicleRepairsView: 'VehicleRepairs.ViewVehicleRepairs',
+  VehicleRepairsStart: 'VehicleRepairs.StartRepair',
+  VehicleRepairsProgress: 'VehicleRepairs.UpdateRepairProgress',
+  VehicleRepairsComplete: 'VehicleRepairs.CompleteRepair',
+  VehicleRepairsTechnicalNotes: 'VehicleRepairs.EditTechnicalNotes',
+  VehicleRepairsDelete: 'VehicleRepairs.DeleteVehicleRepair',
+  VehicleRepairsExport: 'VehicleRepairs.ExportVehicleRepairs',
 
-  // Repair services
-  ServicesView: 'services.view',
-  ServicesManage: 'services.manage',
-  ServicesExport: 'services.export',
+  // RepairServices
+  ServicesView: 'RepairServices.ViewServiceDefinitions',
+  ServicesCreate: 'RepairServices.CreateServiceDefinitions',
+  ServicesEdit: 'RepairServices.EditServiceDefinitions',
+  ServicesDelete: 'RepairServices.DeleteServiceDefinitions',
+  ServicesAssigned: 'RepairServices.ViewAssignedServices',
+  ServicesProgress: 'RepairServices.UpdateRepairProgress',
+  ServicesExport: 'RepairServices.ExportRepairServices',
 
-  // Work sessions
-  WorkSessionsView: 'work-sessions.view',
-  WorkSessionsManage: 'work-sessions.manage',
+  // WorkSessions
+  WorkSessionsView: 'WorkSessions.ViewWorkSessions',
+  WorkSessionsManage: 'WorkSessions.ManageWorkSessions',
+  WorkSessionsStart: 'WorkSessions.StartWorkSession',
+  WorkSessionsStop: 'WorkSessions.StopWorkSession',
+  WorkSessionsEdit: 'WorkSessions.EditWorkSession',
+  WorkSessionsDelete: 'WorkSessions.DeleteWorkSession',
+  WorkSessionsExport: 'WorkSessions.ExportWorkSessions',
 
-  // Extra hours
-  ExtraHoursView: 'extra-hours.view',
-  ExtraHoursCreate: 'extra-hours.create',
-  ExtraHoursReview: 'extra-hours.review',
+  // ExtraHoursRequests
+  ExtraHoursView: 'ExtraHoursRequests.ViewRequests',
+  ExtraHoursCreate: 'ExtraHoursRequests.CreateRequests',
+  ExtraHoursApprove: 'ExtraHoursRequests.ApproveRequests',
+  ExtraHoursReject: 'ExtraHoursRequests.RejectRequests',
+  ExtraHoursExport: 'ExtraHoursRequests.ExportRequests',
+  ExtraHoursReview: 'ExtraHoursRequests.ReviewRequests',
 
   // Invoices
-  InvoicesView: 'invoices.view',
-  InvoicesCreate: 'invoices.create',
-  InvoicesExport: 'invoices.export',
+  InvoicesView: 'Invoices.ViewInvoices',
+  InvoicesCreate: 'Invoices.CreateInvoices',
+  InvoicesEdit: 'Invoices.EditInvoices',
+  InvoicesFinalize: 'Invoices.FinalizeInvoices',
+  InvoicesDelete: 'Invoices.DeleteInvoices',
+  InvoicesExport: 'Invoices.ExportInvoices',
 
-  // Customer payments
-  RepairOrderPaymentsView: 'repair-order-payments.view',
-  RepairOrderPaymentsRecord: 'repair-order-payments.record',
+  // CustomerPayments
+  RepairOrderPaymentsView: 'CustomerPayments.ViewPayments',
+  RepairOrderPaymentsRecord: 'CustomerPayments.RecordPayments',
+  CustomerPaymentsEdit: 'CustomerPayments.EditPayments',
+  CustomerPaymentsDelete: 'CustomerPayments.DeletePayments',
+  CustomerPaymentsRefund: 'CustomerPayments.IssueRefunds',
+  CustomerPaymentsHistory: 'CustomerPayments.ViewPaymentHistory',
+  CustomerPaymentsExport: 'CustomerPayments.ExportPayments',
 
-  // Parts & inventory
-  PartsView: 'parts.view',
-  PartsManage: 'parts.manage',
-  PartsExport: 'parts.export',
+  // PartsInventory
+  PartsView: 'PartsInventory.ViewParts',
+  PartsCreate: 'PartsInventory.CreateParts',
+  PartsEdit: 'PartsInventory.EditParts',
+  PartsDelete: 'PartsInventory.DeleteParts',
+  PartsAdjustStock: 'PartsInventory.AdjustStock',
+  PartsExport: 'PartsInventory.ExportInventory',
 
-  PartBrandsView: 'part-brands.view',
-  PartBrandsManage: 'part-brands.manage',
-  PartBrandsExport: 'part-brands.export',
+  // PartBrands
+  PartBrandsView: 'PartBrands.ViewPartBrands',
+  PartBrandsCreate: 'PartBrands.CreatePartBrands',
+  PartBrandsEdit: 'PartBrands.EditPartBrands',
+  PartBrandsDelete: 'PartBrands.DeletePartBrands',
+  PartBrandsRestore: 'PartBrands.RestorePartBrands',
+  PartBrandsExport: 'PartBrands.ExportPartBrands',
 
-  PartCategoriesView: 'part-categories.view',
-  PartCategoriesManage: 'part-categories.manage',
-  PartCategoriesExport: 'part-categories.export',
+  // PartCategories
+  PartCategoriesView: 'PartCategories.ViewPartCategories',
+  PartCategoriesCreate: 'PartCategories.CreatePartCategories',
+  PartCategoriesEdit: 'PartCategories.EditPartCategories',
+  PartCategoriesDelete: 'PartCategories.DeletePartCategories',
+  PartCategoriesRestore: 'PartCategories.RestorePartCategories',
+  PartCategoriesExport: 'PartCategories.ExportPartCategories',
 
-  SupplierPartsView: 'supplier-parts.view',
-  SupplierPartsManage: 'supplier-parts.manage',
-  SupplierPartsExport: 'supplier-parts.export',
+  // SupplierParts
+  SupplierPartsView: 'SupplierParts.ViewSupplierParts',
+  SupplierPartsCreate: 'SupplierParts.CreateSupplierParts',
+  SupplierPartsLink: 'SupplierParts.LinkSupplierParts',
+  SupplierPartsEdit: 'SupplierParts.EditSupplierParts',
+  SupplierPartsDeactivate: 'SupplierParts.DeactivateSupplierParts',
+  SupplierPartsReactivate: 'SupplierParts.ReactivateSupplierParts',
+  SupplierPartsExport: 'SupplierParts.ExportSupplierParts',
 
-  SuppliersView: 'suppliers.view',
-  SuppliersManage: 'suppliers.manage',
-  SuppliersExport: 'suppliers.export',
+  // Suppliers
+  SuppliersView: 'Suppliers.ViewSuppliers',
+  SuppliersCreate: 'Suppliers.CreateSuppliers',
+  SuppliersEdit: 'Suppliers.EditSuppliers',
+  SuppliersDelete: 'Suppliers.DeleteSuppliers',
+  SuppliersExport: 'Suppliers.ExportSuppliers',
 
-  PartsPurchasesView: 'parts-purchases.view',
-  PartsPurchasesManage: 'parts-purchases.manage',
-  PartsPurchasesExport: 'parts-purchases.export',
+  // PartsPurchases
+  PartsPurchasesView: 'PartsPurchases.ViewPurchases',
+  PartsPurchasesCreate: 'PartsPurchases.CreatePurchases',
+  PartsPurchasesEdit: 'PartsPurchases.EditPurchases',
+  PartsPurchasesApprove: 'PartsPurchases.ApprovePurchases',
+  PartsPurchasesDelete: 'PartsPurchases.DeletePurchases',
+  PartsPurchasesExport: 'PartsPurchases.ExportPurchases',
 
-  StockMovementsView: 'stock-movements.view',
-  StockMovementsExport: 'stock-movements.export',
+  // StockMovements
+  StockMovementsView: 'StockMovements.ViewMovements',
+  StockMovementsCreate: 'StockMovements.CreateMovements',
+  StockMovementsEdit: 'StockMovements.EditMovements',
+  StockMovementsExport: 'StockMovements.ExportStockMovements',
 
-  StockReservationsView: 'stock-reservations.view',
+  // StockReservations
+  StockReservationsView: 'StockReservations.ViewReservations',
+  StockReservationsCreate: 'StockReservations.CreateReservations',
+  StockReservationsCancel: 'StockReservations.CancelReservations',
+  StockReservationsExport: 'StockReservations.ExportReservations',
 
-  PaymentMethodsView: 'payment-methods.view',
-  PaymentMethodsManage: 'payment-methods.manage',
+  // PaymentMethods
+  PaymentMethodsView: 'PaymentMethods.ViewPaymentMethods',
+  PaymentMethodsCreate: 'PaymentMethods.CreatePaymentMethods',
+  PaymentMethodsEdit: 'PaymentMethods.EditPaymentMethods',
+  PaymentMethodsStatus: 'PaymentMethods.UpdatePaymentMethodStatus',
 
-  // Employees & compensation
-  EmployeesView: 'employees.view',
-  EmployeesManage: 'employees.manage',
-  EmployeesExport: 'employees.export',
-  CompensationView: 'compensation.view',
+  // Compensation
+  CompensationView: 'Compensation.ViewCompensation',
+  CompensationCreate: 'Compensation.CreateCompensation',
+  CompensationEdit: 'Compensation.EditCompensation',
+  CompensationDelete: 'Compensation.DeleteCompensation',
+  CompensationExport: 'Compensation.ExportCompensation',
 
   // Payroll
-  PayrollView: 'payroll.view',
-  PayrollManage: 'payroll.manage',
-  PayrollExport: 'payroll.export',
+  PayrollView: 'Payroll.ViewPayroll',
+  PayrollGenerate: 'Payroll.GeneratePayroll',
+  PayrollEdit: 'Payroll.EditPayroll',
+  PayrollApprove: 'Payroll.ApprovePayroll',
+  PayrollExport: 'Payroll.ExportPayroll',
 
-  // Employee payments
-  EmployeePaymentsView: 'employee-payments.view',
-  EmployeePaymentsManage: 'employee-payments.manage',
+  // EmployeePayments
+  EmployeePaymentsView: 'EmployeePayments.ViewPayments',
+  EmployeePaymentsRecord: 'EmployeePayments.RecordPayments',
+  EmployeePaymentsEdit: 'EmployeePayments.EditPayments',
+  EmployeePaymentsDelete: 'EmployeePayments.DeletePayments',
+  EmployeePaymentsExport: 'EmployeePayments.ExportEmployeePayments',
 
-  // Reports
-  ReportsView: 'reports.view',
-  ReportsExport: 'reports.export',
+  // ReportsAnalytics
+  ReportsView: 'ReportsAnalytics.ViewOperationalReports',
+  ReportsFinancial: 'ReportsAnalytics.ViewFinancialReports',
+  ReportsInventory: 'ReportsAnalytics.ViewInventoryReports',
+  ReportsMechanicPerformance: 'ReportsAnalytics.ViewMechanicPerformance',
+  ReportsExport: 'ReportsAnalytics.ExportOperationalReports',
+  ReportsFinancialExport: 'ReportsAnalytics.ExportFinancialReports',
+  ReportsInventoryExport: 'ReportsAnalytics.ExportInventoryReports',
+  ReportsMechanicPerformanceExport: 'ReportsAnalytics.ExportMechanicPerformanceReports',
 
-  // General settings
-  SettingsView: 'settings.view',
-  SettingsManage: 'settings.manage',
-  SettingsDisplay: 'settings.display',
+  // GeneralSettings
+  SettingsView: 'GeneralSettings.ViewSettings',
+  SettingsBusinessInformation: 'GeneralSettings.EditBusinessInformation',
+  SettingsCurrency: 'GeneralSettings.ChangeCurrency',
+  SettingsTimezone: 'GeneralSettings.ChangeTimezoneDateFormat',
+  SettingsWorkshop: 'GeneralSettings.ManageWorkshopSettings',
+  SettingsExport: 'GeneralSettings.ExportSettings',
 
-  // Users & roles
-  UsersView: 'users.view',
-  UsersManage: 'users.manage',
-  RolesView: 'roles.view',
-  RolesManage: 'roles.manage',
+  // Account
+  AccountViewOwnProfile: 'Account.ViewOwnProfile',
+  AccountUpdateOwnProfile: 'Account.UpdateOwnProfile',
+  AccountUpdateOwnPassword: 'Account.UpdateOwnPassword',
+  AccountLogout: 'Account.Logout',
 })
 
 export const ALL_PERMISSIONS = Object.freeze(Object.values(PERMISSIONS))
@@ -159,78 +283,49 @@ export const ALL_PERMISSIONS = Object.freeze(Object.values(PERMISSIONS))
 const ALL = ALL_PERMISSIONS
 
 const MANAGER_EXCLUDED = new Set([
-  PERMISSIONS.SettingsManage,
-  PERMISSIONS.UsersManage,
-  PERMISSIONS.RolesManage,
+  PERMISSIONS.SettingsWorkshop,
+  PERMISSIONS.UsersEdit,
+  PERMISSIONS.UsersAssignRoles,
 ])
+
+const MANAGER_PERMISSIONS = ALL.filter((permission) => !MANAGER_EXCLUDED.has(permission))
 
 export const ROLE_PERMISSIONS = Object.freeze({
   Admin: ALL,
-  Manager: Object.freeze(ALL.filter((permission) => !MANAGER_EXCLUDED.has(permission))),
+  Manager: Object.freeze(MANAGER_PERMISSIONS),
   Receptionist: Object.freeze([
-    PERMISSIONS.DashboardView, PERMISSIONS.DashboardReception,
-    PERMISSIONS.CustomersView, PERMISSIONS.CustomersManage, PERMISSIONS.CustomersExport,
-    PERMISSIONS.CustomerComplaintsView, PERMISSIONS.CustomerComplaintsManage, PERMISSIONS.CustomerComplaintsExport,
-    PERMISSIONS.CustomerVehiclesView, PERMISSIONS.CustomerVehiclesManage,
-    PERMISSIONS.VehiclesView, PERMISSIONS.VehiclesManage, PERMISSIONS.VehiclesExport,
-    PERMISSIONS.AppointmentsView, PERMISSIONS.AppointmentsManage, PERMISSIONS.AppointmentsExport,
-    PERMISSIONS.VehicleCheckInsView, PERMISSIONS.VehicleCheckInsManage, PERMISSIONS.VehicleCheckInsExport,
-    PERMISSIONS.InspectionsView, PERMISSIONS.InspectionItemsView,
-    PERMISSIONS.RepairOrdersView, PERMISSIONS.RepairOrdersCreate, PERMISSIONS.RepairOrdersUpdate, PERMISSIONS.RepairOrdersStatus,
-    PERMISSIONS.RepairOrderAmendmentsView, PERMISSIONS.RepairOrderAmendmentsManage, PERMISSIONS.RepairOrderAmendmentsStatus, PERMISSIONS.RepairOrderAmendmentsAssign,
-    PERMISSIONS.VehicleRepairsManage,
-    PERMISSIONS.ServicesView,
-    PERMISSIONS.InvoicesView, PERMISSIONS.InvoicesCreate,
-    PERMISSIONS.RepairOrderPaymentsView, PERMISSIONS.RepairOrderPaymentsRecord,
-    PERMISSIONS.PartsView, PERMISSIONS.PartBrandsView, PERMISSIONS.PartCategoriesView, PERMISSIONS.SupplierPartsView,
-    PERMISSIONS.PaymentMethodsView,
-    PERMISSIONS.ReportsView,
-    PERMISSIONS.SettingsDisplay,
+    PERMISSIONS.DashboardView, PERMISSIONS.DashboardAppointments, PERMISSIONS.CustomersView, PERMISSIONS.CustomersEdit,
+    PERMISSIONS.CustomersExport, PERMISSIONS.CustomerComplaintsView, PERMISSIONS.CustomerComplaintsEdit, PERMISSIONS.CustomerComplaintsExport,
+    PERMISSIONS.CustomerVehiclesView, PERMISSIONS.CustomerVehiclesEdit, PERMISSIONS.VehiclesView, PERMISSIONS.VehiclesEdit,
+    PERMISSIONS.VehiclesExport, PERMISSIONS.AppointmentsView, PERMISSIONS.AppointmentsEdit, PERMISSIONS.AppointmentsExport,
+    PERMISSIONS.VehicleCheckInsView, PERMISSIONS.VehicleCheckInsEdit, PERMISSIONS.VehicleCheckInsExport, PERMISSIONS.InspectionsView,
+    PERMISSIONS.InspectionItemsView, PERMISSIONS.RepairOrdersView, PERMISSIONS.RepairOrdersCreate, PERMISSIONS.RepairOrdersUpdate,
+    PERMISSIONS.RepairOrdersStatus, PERMISSIONS.RepairOrderAmendmentsView, PERMISSIONS.RepairOrderAmendmentsEdit, PERMISSIONS.RepairOrderAmendmentsStatus,
+    PERMISSIONS.RepairOrderAmendmentsAssign, PERMISSIONS.VehicleRepairsProgress, PERMISSIONS.ServicesView, PERMISSIONS.InvoicesView,
+    PERMISSIONS.InvoicesCreate, PERMISSIONS.RepairOrderPaymentsView, PERMISSIONS.RepairOrderPaymentsRecord, PERMISSIONS.PartsView,
+    PERMISSIONS.PartBrandsView, PERMISSIONS.PartCategoriesView, PERMISSIONS.SupplierPartsView, PERMISSIONS.PaymentMethodsView,
+    PERMISSIONS.ReportsView, PERMISSIONS.SettingsView,
   ]),
   Mechanic: Object.freeze([
-    PERMISSIONS.DashboardView, PERMISSIONS.DashboardOwn,
-    PERMISSIONS.CustomersView,
-    PERMISSIONS.CustomerComplaintsView,
-    PERMISSIONS.CustomerVehiclesView,
-    PERMISSIONS.VehiclesView,
-    PERMISSIONS.AppointmentsView,
-    PERMISSIONS.VehicleCheckInsView,
-    PERMISSIONS.InspectionsView, PERMISSIONS.InspectionsManage, PERMISSIONS.InspectionsStatus,
-    PERMISSIONS.InspectionItemsView,
-    PERMISSIONS.RepairOrdersView,
-    PERMISSIONS.RepairOrderAmendmentsView,
-    PERMISSIONS.ServicesView,
-    PERMISSIONS.WorkSessionsView, PERMISSIONS.WorkSessionsManage,
-    PERMISSIONS.ExtraHoursView, PERMISSIONS.ExtraHoursCreate,
-    PERMISSIONS.PartsView, PERMISSIONS.PartBrandsView, PERMISSIONS.PartCategoriesView, PERMISSIONS.SupplierPartsView,
-    PERMISSIONS.StockMovementsView,
-    PERMISSIONS.StockReservationsView,
-    PERMISSIONS.EmployeesView, PERMISSIONS.CompensationView,
-    PERMISSIONS.PayrollView,
-    PERMISSIONS.EmployeePaymentsView,
-    PERMISSIONS.SettingsDisplay,
+    PERMISSIONS.DashboardView, PERMISSIONS.DashboardView, PERMISSIONS.CustomersView, PERMISSIONS.CustomerComplaintsView,
+    PERMISSIONS.CustomerVehiclesView, PERMISSIONS.VehiclesView, PERMISSIONS.AppointmentsView, PERMISSIONS.VehicleCheckInsView,
+    PERMISSIONS.InspectionsView, PERMISSIONS.InspectionsEdit, PERMISSIONS.InspectionsStatus, PERMISSIONS.InspectionItemsView,
+    PERMISSIONS.RepairOrdersView, PERMISSIONS.RepairOrderAmendmentsView, PERMISSIONS.ServicesView, PERMISSIONS.WorkSessionsView,
+    PERMISSIONS.WorkSessionsStart, PERMISSIONS.WorkSessionsStop, PERMISSIONS.WorkSessionsEdit,
+    PERMISSIONS.ExtraHoursView, PERMISSIONS.ExtraHoursCreate, PERMISSIONS.PartsView,
+    PERMISSIONS.PartBrandsView, PERMISSIONS.PartCategoriesView, PERMISSIONS.SupplierPartsView, PERMISSIONS.StockMovementsView,
+    PERMISSIONS.StockReservationsView, PERMISSIONS.EmployeesView, PERMISSIONS.CompensationView, PERMISSIONS.PayrollView,
+    PERMISSIONS.EmployeePaymentsView, PERMISSIONS.SettingsView,
   ]),
   Accountant: Object.freeze([
-    PERMISSIONS.DashboardView, PERMISSIONS.DashboardFinancial,
-    PERMISSIONS.CustomersView,
-    PERMISSIONS.CustomerComplaintsView,
-    PERMISSIONS.CustomerVehiclesView,
-    PERMISSIONS.VehiclesView,
-    PERMISSIONS.RepairOrdersView,
-    PERMISSIONS.RepairOrderAmendmentsView,
-    PERMISSIONS.ServicesView,
-    PERMISSIONS.InvoicesView, PERMISSIONS.InvoicesCreate, PERMISSIONS.InvoicesExport,
-    PERMISSIONS.RepairOrderPaymentsView, PERMISSIONS.RepairOrderPaymentsRecord,
-    PERMISSIONS.PartsView, PERMISSIONS.PartBrandsView, PERMISSIONS.PartCategoriesView, PERMISSIONS.SupplierPartsView,
-    PERMISSIONS.SuppliersView,
-    PERMISSIONS.PartsPurchasesView,
-    PERMISSIONS.StockMovementsView,
-    PERMISSIONS.PaymentMethodsView,
-    PERMISSIONS.EmployeesView, PERMISSIONS.CompensationView,
-    PERMISSIONS.PayrollView, PERMISSIONS.PayrollManage, PERMISSIONS.PayrollExport,
-    PERMISSIONS.EmployeePaymentsView, PERMISSIONS.EmployeePaymentsManage,
-    PERMISSIONS.ReportsView, PERMISSIONS.ReportsExport,
-    PERMISSIONS.SettingsDisplay,
+    PERMISSIONS.DashboardView, PERMISSIONS.DashboardRevenue, PERMISSIONS.CustomersView, PERMISSIONS.CustomerComplaintsView,
+    PERMISSIONS.CustomerVehiclesView, PERMISSIONS.VehiclesView, PERMISSIONS.RepairOrdersView, PERMISSIONS.RepairOrderAmendmentsView,
+    PERMISSIONS.ServicesView, PERMISSIONS.InvoicesView, PERMISSIONS.InvoicesCreate, PERMISSIONS.InvoicesExport,
+    PERMISSIONS.RepairOrderPaymentsView, PERMISSIONS.RepairOrderPaymentsRecord, PERMISSIONS.PartsView, PERMISSIONS.PartBrandsView,
+    PERMISSIONS.PartCategoriesView, PERMISSIONS.SupplierPartsView, PERMISSIONS.SuppliersView, PERMISSIONS.PartsPurchasesView,
+    PERMISSIONS.StockMovementsView, PERMISSIONS.PaymentMethodsView, PERMISSIONS.EmployeesView, PERMISSIONS.CompensationView,
+    PERMISSIONS.PayrollView, PERMISSIONS.PayrollEdit, PERMISSIONS.PayrollExport, PERMISSIONS.EmployeePaymentsView,
+    PERMISSIONS.EmployeePaymentsEdit, PERMISSIONS.ReportsView, PERMISSIONS.ReportsExport, PERMISSIONS.SettingsView,
   ]),
   Pending: Object.freeze([]),
 })
@@ -269,12 +364,10 @@ export function normalizePermissions(value) {
     .filter(Boolean)
 }
 
-// Effective permissions follow the backend: use the token's permission claims
-// when present, otherwise fall back to the centralized role mapping so older
-// tokens keep working.
+// The backend no longer puts permission claims in the JWT. Resolve the
+// effective permissions from the role claim using the same role map as
+// RolePermissions.cs.
 export function resolveEffectivePermissions(claims) {
-  const claimPermissions = normalizePermissions(claims?.permissions)
-  if (claimPermissions.length > 0) return claimPermissions
   return getRolePermissions(claims?.role)
 }
 
@@ -293,7 +386,7 @@ export function hasPermission(permission, context = {}) {
 
 export function hasAnyPermission(requiredPermissions, context = {}) {
   const list = Array.isArray(requiredPermissions) ? requiredPermissions : [requiredPermissions]
-  return list.some((permission) => authContextHasPermission(context, permission))
+  return list.some((permission) => authContextHasPermission(permission, context))
 }
 
 export function hasRole(role, context = {}) {

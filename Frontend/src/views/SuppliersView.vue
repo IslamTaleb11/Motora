@@ -6,10 +6,10 @@
       :breadcrumbs="[{ label: 'Operations', to: '/dashboard' }, { label: 'Inventory', to: '/parts' }, { label: 'Suppliers' }]"
     >
       <template #actions>
-        <button class="motora-secondary-button" :disabled="exportLoading || !totalCount" type="button" @click="exportCsv">
+        <button v-if="canExport" class="motora-secondary-button" :disabled="exportLoading || !totalCount" type="button" @click="exportCsv">
           <span class="material-symbols-outlined text-headline-md text-secondary" :class="{ 'animate-spin': exportLoading }">{{ exportLoading ? 'progress_activity' : 'file_download' }}</span>{{ exportLoading ? 'Exporting...' : 'Export CSV' }}
         </button>
-        <button class="motora-primary-button" type="button" @click="openCreate">
+        <button v-if="canCreate" class="motora-primary-button" type="button" @click="openCreate">
           <span class="material-symbols-outlined text-headline-md">add</span>Add Supplier
         </button>
       </template>
@@ -128,7 +128,7 @@
                 <span class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-surface-container-low text-secondary"><span class="material-symbols-outlined text-[24px]">{{ hasFilters ? 'search_off' : 'local_shipping' }}</span></span>
                 <p class="text-headline-sm font-semibold text-on-surface">{{ hasFilters ? 'No suppliers match your criteria' : 'No suppliers yet' }}</p>
                 <p class="mt-1 text-body-sm text-secondary">{{ hasFilters ? 'Try adjusting your search terms or clearing active filters.' : 'Add your first procurement vendor to start tracking suppliers.' }}</p>
-                <button v-if="!hasFilters" class="mt-3 inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-space-md text-label-md font-medium text-on-primary hover:bg-primary-container" type="button" @click="openCreate">
+                <button v-if="!hasFilters && canCreate" class="mt-3 inline-flex h-8 items-center gap-1 rounded-lg bg-primary px-space-md text-label-md font-medium text-on-primary hover:bg-primary-container" type="button" @click="openCreate">
                   <span class="material-symbols-outlined text-[16px]">add</span>Add Supplier
                 </button>
               </td></tr>
@@ -179,20 +179,22 @@
           <span class="material-symbols-outlined text-[17px] text-secondary">visibility</span>
           <span>View details</span>
         </button>
-        <button class="flex w-full items-center gap-2 px-3.5 py-2 text-left text-label-lg text-on-surface transition-colors hover:bg-surface-container-low" type="button" role="menuitem" @click="openDrawer('edit', menuSupplier)">
-          <span class="material-symbols-outlined text-[17px] text-secondary">edit</span>
-          <span>Edit supplier</span>
-        </button>
-        <div class="my-1 h-px bg-surface-container"></div>
-        <button class="flex w-full items-center gap-2 px-3.5 py-2 text-left text-label-lg transition-colors" :class="menuSupplier.isActive ? 'text-error hover:bg-error-container/20' : 'text-tertiary hover:bg-tertiary-fixed/20'" type="button" role="menuitem" @click="toggleActive(menuSupplier)">
-          <span class="material-symbols-outlined text-[17px]">{{ menuSupplier.isActive ? 'toggle_off' : 'toggle_on' }}</span>
-          <span>{{ menuSupplier.isActive ? 'Deactivate' : 'Activate' }}</span>
-        </button>
+        <template v-if="canEdit">
+          <button class="flex w-full items-center gap-2 px-3.5 py-2 text-left text-label-lg text-on-surface transition-colors hover:bg-surface-container-low" type="button" role="menuitem" @click="openDrawer('edit', menuSupplier)">
+            <span class="material-symbols-outlined text-[17px] text-secondary">edit</span>
+            <span>Edit supplier</span>
+          </button>
+          <div class="my-1 h-px bg-surface-container"></div>
+          <button class="flex w-full items-center gap-2 px-3.5 py-2 text-left text-label-lg transition-colors" :class="menuSupplier.isActive ? 'text-error hover:bg-error-container/20' : 'text-tertiary hover:bg-tertiary-fixed/20'" type="button" role="menuitem" @click="toggleActive(menuSupplier)">
+            <span class="material-symbols-outlined text-[17px]">{{ menuSupplier.isActive ? 'toggle_off' : 'toggle_on' }}</span>
+            <span>{{ menuSupplier.isActive ? 'Deactivate' : 'Activate' }}</span>
+          </button>
+        </template>
       </div>
     </Teleport>
 
     <SupplierDrawer
-      :open="drawerOpen"
+      :open="drawerOpen && (drawerMode === 'view' || (drawerMode === 'create' ? canCreate : canEdit))"
       :mode="drawerMode"
       :supplier="drawerSupplier"
       @close="drawerOpen = false"
@@ -206,11 +208,18 @@ import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } 
 import http from '../api/http.js'
 import { toErrorMessage } from '../api/auth.js'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { formatDate as formatConfiguredDate, todayDateKey } from '../utils/dateTime.js'
 import MetricCard from '../components/ui/MetricCard.vue'
 import PageHeader from '../components/ui/PageHeader.vue'
 import SupplierDrawer from '../components/suppliers/SupplierDrawer.vue'
 
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.SuppliersCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.SuppliersEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canExport = computed(() => hasPermission(PERMISSIONS.SuppliersExport))
 const suppliers = ref([])
 const loadingSuppliers = ref(false)
 const suppliersError = ref('')
@@ -432,6 +441,7 @@ function goToPage(target) {
 }
 
 function openCreate() {
+  if (!canCreate.value) return
   closeMenu()
   drawerMode.value = 'create'
   drawerSupplier.value = null
@@ -439,6 +449,7 @@ function openCreate() {
 }
 
 function openDrawer(mode, supplier) {
+  if (mode !== 'view' && !(mode === 'create' ? canCreate.value : canEdit.value)) return
   closeMenu()
   drawerMode.value = mode
   drawerSupplier.value = supplier
@@ -470,6 +481,7 @@ function closeMenu() {
 }
 
 async function toggleActive(supplier) {
+  if (!canEdit.value) return
   closeMenu()
   if (statusBusyId.value !== null) return
   const activating = !supplier.isActive
@@ -487,7 +499,7 @@ async function toggleActive(supplier) {
 }
 
 async function exportCsv() {
-  if (exportLoading.value) return
+  if (!canExport.value || exportLoading.value) return
   exportLoading.value = true
   try {
     const params = {}

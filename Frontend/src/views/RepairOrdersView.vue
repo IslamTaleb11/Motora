@@ -6,11 +6,11 @@
       :breadcrumbs="[{ label: 'Operations', to: '/dashboard' }, { label: 'Workshop', to: '/appointments' }, { label: 'Repair Orders' }]"
     >
       <template #actions>
-          <button class="motora-secondary-button" type="button" :disabled="!filteredOrders.length" @click="exportOrders">
+          <button v-if="canExport" class="motora-secondary-button" type="button" :disabled="!filteredOrders.length" @click="exportOrders">
             <span class="material-symbols-outlined text-[18px]">file_download</span>
             Export Orders
           </button>
-          <button class="motora-primary-button" type="button" @click="openCreateOrder">
+          <button v-if="canCreate" class="motora-primary-button" type="button" @click="openCreateOrder">
             <span class="material-symbols-outlined text-[18px]">add</span>
             New Repair Order
           </button>
@@ -127,7 +127,7 @@
             <tr v-for="order in filteredOrders" :key="order.id || order.number" class="h-14 transition-colors hover:bg-surface-container-low">
               <td class="px-space-md">
                 <button
-                  v-if="order.status === 'Accepted' && !order.isCompleted"
+                  v-if="order.status === 'Accepted' && !order.isCompleted && canEdit"
                   class="whitespace-nowrap rounded font-mono text-label-lg font-semibold text-primary underline decoration-primary/30 underline-offset-4 transition-colors hover:text-primary-container focus:outline-none focus:ring-2 focus:ring-primary/30"
                   type="button"
                   :aria-label="`Assign employees for ${order.number}`"
@@ -188,7 +188,7 @@
               <td class="px-space-md">
                 <div class="flex flex-wrap items-center justify-end gap-1">
                   <button
-                    v-if="order.isCompleted && order.invoiceId"
+                    v-if="order.isCompleted && order.invoiceId && canViewInvoice"
                     class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="invoiceLoadingOrderId === order.id"
                     :title="`View invoice for ${order.number}`"
@@ -223,7 +223,7 @@
                     Amendments
                   </RouterLink>
                   <button
-                    v-if="order.status === 'Approval Pending'"
+                    v-if="order.status === 'Approval Pending' && canEdit"
                     class="flex h-8 w-8 items-center justify-center rounded-lg text-tertiary transition-colors hover:bg-tertiary-fixed/40 disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="statusChange !== null"
                     :title="`Accept ${order.number}`"
@@ -235,7 +235,7 @@
                     <span v-else class="material-symbols-outlined text-[18px]">check</span>
                   </button>
                   <button
-                    v-if="order.status === 'Approval Pending'"
+                    v-if="order.status === 'Approval Pending' && canEdit"
                     class="flex h-8 w-8 items-center justify-center rounded-lg text-error transition-colors hover:bg-error-container disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="statusChange !== null"
                     :title="`Reject ${order.number}`"
@@ -247,7 +247,7 @@
                     <span v-else class="material-symbols-outlined text-[18px]">close</span>
                   </button>
                   <button
-                    v-if="order.status === 'Approval Pending'"
+                    v-if="order.status === 'Approval Pending' && canEdit"
                     class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-40"
                     :disabled="statusChange !== null"
                     :title="`Cancel ${order.number}`"
@@ -259,7 +259,7 @@
                     <span v-else class="material-symbols-outlined text-[18px]">cancel</span>
                   </button>
                   <button
-                    v-if="order.status === 'Approval Pending'"
+                    v-if="order.status === 'Approval Pending' && canEdit"
                     class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high"
                     title="Edit Order"
                     type="button"
@@ -268,7 +268,7 @@
                     <span class="material-symbols-outlined text-[18px]">edit</span>
                   </button>
                   <button
-                    v-else-if="order.status === 'Accepted'"
+                    v-else-if="order.status === 'Accepted' && (completedRepairOrderIds.has(order.id) ? canViewInvoice : canCompleteRepair)"
                     class="flex h-8 w-8 items-center justify-center rounded-lg text-on-surface-variant transition-colors hover:bg-surface-container-high disabled:cursor-not-allowed disabled:opacity-50"
                     :disabled="completionSubmitting || invoiceLoadingOrderId === order.id"
                     :title="completedRepairOrderIds.has(order.id) ? `View invoice for ${order.number}` : `Complete repair and create invoice for ${order.number}`"
@@ -337,7 +337,7 @@
 
     <Teleport to="body">
       <div
-        v-if="assignmentOrder"
+        v-if="assignmentOrder && canEdit"
         class="fixed inset-0 z-[100] flex items-center justify-center bg-on-surface/40 p-space-md backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
@@ -431,7 +431,7 @@
 
     <Teleport to="body">
       <div
-        v-if="statusConfirmation"
+        v-if="statusConfirmation && canEdit"
         class="fixed inset-0 z-[100] flex items-center justify-center bg-inverse-surface/50 p-4 backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
@@ -473,7 +473,7 @@
 
     <Teleport to="body">
       <div
-        v-if="completionConfirmation"
+        v-if="completionConfirmation && canCompleteRepair"
         class="fixed inset-0 z-[110] flex items-center justify-center bg-inverse-surface/50 p-4 backdrop-blur-sm"
         role="dialog"
         aria-modal="true"
@@ -537,7 +537,7 @@
 
     <Teleport to="body">
       <div
-        v-if="invoiceDetails"
+        v-if="invoiceDetails && canViewInvoice"
         class="repair-invoice-print-backdrop fixed inset-0 z-[120] flex items-start justify-center overflow-y-auto bg-inverse-surface/50 p-4 backdrop-blur-sm sm:p-8"
         role="dialog"
         aria-modal="true"
@@ -762,7 +762,7 @@
     </Teleport>
 
     <Teleport to="body">
-      <div v-if="createOpen" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-2 backdrop-blur-[2px] sm:p-5" @click.self="closeCreateOrder">
+      <div v-if="createOpen && (isEditing ? canEdit : canCreate)" class="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/50 p-2 backdrop-blur-[2px] sm:p-5" @click.self="closeCreateOrder">
         <section class="flex max-h-[calc(100vh-1rem)] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-surface-container-lowest shadow-2xl sm:max-h-[calc(100vh-2.5rem)]" role="dialog" aria-modal="true" aria-labelledby="create-order-title">
           <header class="flex items-center justify-between border-b border-outline-variant/30 bg-surface-container-low px-space-md py-space-md sm:px-space-xl">
             <div class="min-w-0">
@@ -1111,6 +1111,8 @@ import InspectionPartsTable from '../components/inspections/InspectionPartsTable
 import InspectionServicesTable from '../components/inspections/InspectionServicesTable.vue'
 import VehicleInspectionsTable from '../components/inspections/VehicleInspectionsTable.vue'
 import { toast } from '../composables/useToast.js'
+import { useCurrentUser } from '../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../permissions.js'
 import { downloadCsv } from '../utils/downloadCsv.js'
 import {
   currentYearInTimeZone,
@@ -1125,6 +1127,19 @@ import PageHeader from '../components/ui/PageHeader.vue'
 
 const route = useRoute()
 const router = useRouter()
+const { hasPermission } = useCurrentUser()
+const canViewOrders = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
+const canExport = computed(() => hasPermission(PERMISSIONS.RepairOrdersView))
+const canCreate = computed(() => hasPermission(PERMISSIONS.RepairOrdersCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.RepairOrdersUpdate))
+const canManageRepairs = computed(() => hasPermission(PERMISSIONS.VehicleRepairsManage))
+const canCreateInvoice = computed(() => hasPermission(PERMISSIONS.InvoicesCreate))
+const canViewInvoice = computed(() => hasPermission(PERMISSIONS.InvoicesView))
+const canCompleteRepair = computed(() => canManageRepairs.value && canCreateInvoice.value)
+const canViewEmployees = computed(() => hasPermission(PERMISSIONS.EmployeesView))
+const canViewServices = computed(() => hasPermission(PERMISSIONS.ServicesView))
+const canViewInspections = computed(() => hasPermission(PERMISSIONS.InspectionsView))
+const canViewParts = computed(() => hasPermission(PERMISSIONS.PartsView))
 const orderSteps = ['Inspection', 'Parts', 'Services', 'Review']
 const createOpen = ref(false)
 const editingOrder = ref(null)
@@ -1291,6 +1306,7 @@ watch(() => route.query.create, (value) => {
   router.replace({ path: route.path, query })
 }, { immediate: true })
 onMounted(() => {
+  if (!canViewOrders.value) return
   loadRepairOrders(1)
   loadRepairOrderStatistics()
 })
@@ -1321,6 +1337,13 @@ function countFrom(response, fallback = 0) {
 }
 
 async function loadAssignmentEmployees() {
+  if (!canViewEmployees.value) {
+    assignmentRequestVersion += 1
+    assignmentEmployees.value = []
+    assignmentLoading.value = false
+    assignmentError.value = ''
+    return
+  }
   const requestVersion = ++assignmentRequestVersion
   assignmentLoading.value = true
   assignmentError.value = ''
@@ -1363,6 +1386,14 @@ async function loadAssignmentEmployees() {
 }
 
 async function loadAssignmentServiceHours() {
+  if (!canViewServices.value) {
+    assignmentOrder.value?.serviceItems.forEach((service) => {
+      service.standardLaborHours = null
+      service.assignmentError = 'Standard labor hours are unavailable for this service.'
+    })
+    assignmentServicesLoading.value = false
+    return
+  }
   assignmentServicesLoading.value = true
   try {
     const response = await getServices({ Page: 1, PageSize: 100, IsActive: true })
@@ -1568,11 +1599,18 @@ function closeDamageImages() {
 }
 
 function openAssignmentPage(order) {
-  if (order.status !== 'Accepted') return
+  if (!canEdit.value || order.status !== 'Accepted') return
   router.push({ name: 'repair-order-assignment', params: { id: order.id } })
 }
 
 async function loadRepairOrders(targetPage = pageNumber.value) {
+  if (!canViewOrders.value) {
+    orders.value = []
+    ordersTotalCount.value = 0
+    ordersLoading.value = false
+    ordersError.value = ''
+    return
+  }
   const requestVersion = ++ordersRequestVersion
   const search = searchTerm.value.trim()
   const params = {
@@ -1610,6 +1648,12 @@ async function loadRepairOrders(targetPage = pageNumber.value) {
 }
 
 async function loadRepairOrderStatistics() {
+  if (!canViewOrders.value) {
+    statistics.value = null
+    statisticsLoading.value = false
+    statisticsError.value = ''
+    return
+  }
   statisticsLoading.value = true
   statisticsError.value = ''
   try {
@@ -1635,7 +1679,7 @@ async function loadRepairOrderStatistics() {
 }
 
 function requestStatusChange(order, status) {
-  if (statusChange.value || assignmentOrder.value) return
+  if (!canEdit.value || statusChange.value || assignmentOrder.value) return
   if (status === 2) {
     assignmentOrder.value = order
     assignmentError.value = ''
@@ -1670,7 +1714,7 @@ function closeServiceAssignment() {
 
 async function confirmAssignmentAccept() {
   const order = assignmentOrder.value
-  if (!order || statusChange.value || assignmentLoading.value || assignmentServicesLoading.value) return
+  if (!canEdit.value || !order || statusChange.value || assignmentLoading.value || assignmentServicesLoading.value) return
   if (order.serviceItems.length) {
     order.serviceItems.forEach(validateAssignmentService)
     if (!allServicesAssigned.value) return
@@ -1703,7 +1747,7 @@ function closeStatusConfirmation() {
 }
 
 function openCompletionConfirmation(order) {
-  if (completionSubmitting.value || order.status !== 'Accepted' || completedRepairOrderIds.value.has(order.id)) return
+  if (!canCompleteRepair.value || completionSubmitting.value || order.status !== 'Accepted' || completedRepairOrderIds.value.has(order.id)) return
   completionError.value = ''
   completionConfirmation.value = {
     orderId: order.id,
@@ -1723,6 +1767,9 @@ function closeCompletionConfirmation() {
 async function confirmRepairOrderCompletion() {
   const confirmation = completionConfirmation.value
   if (!confirmation || completionSubmitting.value) return
+  if (!canViewInvoice.value) return
+  if ((!confirmation.repairCompleted || !confirmation.compensationFinalized) && !canManageRepairs.value) return
+  if (!confirmation.invoiceCreated && !canCreateInvoice.value) return
   const repairOrderId = Number(confirmation.orderId)
   if (!Number.isInteger(repairOrderId) || repairOrderId <= 0) {
     completionError.value = 'Cannot complete this repair: the repair order ID is invalid.'
@@ -1774,7 +1821,7 @@ async function confirmRepairOrderCompletion() {
 }
 
 async function openRepairOrderInvoice(order) {
-  if (invoiceLoadingOrderId.value !== null || !order.invoiceId) return
+  if (!canViewInvoice.value || invoiceLoadingOrderId.value !== null || !order.invoiceId) return
   invoiceLoadingOrderId.value = order.id
   try {
     invoiceDetails.value = await getRepairOrderInvoiceDetails(order.invoiceId)
@@ -1803,6 +1850,7 @@ function invoiceStatusLabel(status) {
 }
 
 async function confirmStatusChange() {
+  if (!canEdit.value) return
   const confirmation = statusConfirmation.value
   if (!confirmation || statusChange.value) return
   statusConfirmation.value = null
@@ -1822,7 +1870,7 @@ function buildServiceEmployeeAssignments(order) {
 }
 
 async function changeRepairOrderStatus(order, status, services = []) {
-  if (statusChange.value) return
+  if (!canEdit.value || statusChange.value) return false
 
   const orderId = order.id ?? order.orderId
   const orderNumber = order.number ?? order.orderNumber
@@ -1954,6 +2002,7 @@ function resetOrderWizard() {
 }
 
 function openCreateOrder() {
+  if (!canCreate.value) return
   resetOrderWizard()
   createOpen.value = true
   loadInspectionPage(1)
@@ -1962,6 +2011,7 @@ function openCreateOrder() {
 }
 
 function openEditOrder(order) {
+  if (!canEdit.value) return
   resetOrderWizard()
   editingOrder.value = order
   wizardStep.value = 2
@@ -2009,6 +2059,13 @@ function closeCreateOrder(force = false) {
 }
 
 async function loadInspectionPage(targetPage) {
+  if (!canViewInspections.value) {
+    orderInspections.value = []
+    inspectionTotalCount.value = 0
+    inspectionsLoading.value = false
+    inspectionError.value = ''
+    return
+  }
   if (!createOpen.value) return
   const requestVersion = ++inspectionRequestVersion
   inspectionsLoading.value = true
@@ -2037,12 +2094,14 @@ async function loadInspectionPage(targetPage) {
 }
 
 function setInspectionPageSize(value) {
+  if (!canViewInspections.value) return
   inspectionPageSize.value = value
   inspectionPage.value = 1
   loadInspectionPage(1)
 }
 
 async function selectOrderInspection(inspection) {
+  if (!canViewInspections.value) return
   const requestVersion = ++detailRequestVersion
   selectedInspection.value = inspection
   inspectionDetailsReady.value = false
@@ -2109,6 +2168,13 @@ async function selectOrderInspection(inspection) {
 }
 
 async function loadPartsPage(targetPage) {
+  if (!canViewParts.value) {
+    availableParts.value = []
+    partsTotalCount.value = 0
+    partsLoading.value = false
+    partsError.value = ''
+    return
+  }
   const requestVersion = ++partsRequestVersion
   partsLoading.value = true
   partsError.value = ''
@@ -2142,6 +2208,13 @@ async function loadPartsPage(targetPage) {
 }
 
 async function loadServicesPage(targetPage) {
+  if (!canViewServices.value) {
+    availableServices.value = []
+    servicesTotalCount.value = 0
+    servicesLoading.value = false
+    servicesError.value = ''
+    return
+  }
   const requestVersion = ++servicesRequestVersion
   servicesLoading.value = true
   servicesError.value = ''
@@ -2172,11 +2245,12 @@ async function loadServicesPage(targetPage) {
 }
 
 function retryCatalog() {
-  if (wizardStep.value === 2) loadPartsPage(partsPage.value)
-  if (wizardStep.value === 3) loadServicesPage(servicesPage.value)
+  if (wizardStep.value === 2 && canViewParts.value) loadPartsPage(partsPage.value)
+  if (wizardStep.value === 3 && canViewServices.value) loadServicesPage(servicesPage.value)
 }
 
 function retryInspection() {
+  if (!canViewInspections.value) return
   if (selectedInspection.value && !inspectionDetailsReady.value) {
     selectOrderInspection(selectedInspection.value)
     return
@@ -2185,6 +2259,7 @@ function retryInspection() {
 }
 
 async function advanceOrderWizard() {
+  if (!(isEditing.value ? canEdit.value : canCreate.value)) return
   formError.value = ''
   if (wizardStep.value === 1 && (!selectedInspection.value || !inspectionDetailsReady.value)) {
     formError.value = 'Select an inspection and wait for its details before continuing.'
@@ -2242,6 +2317,7 @@ function formatCurrency(value) {
 }
 
 async function submitRepairOrder() {
+  if (!(isEditing.value ? canEdit.value : canCreate.value)) return
   if (!selectedInspection.value || !inspectionDetailsReady.value) {
     formError.value = 'Choose a vehicle inspection before creating the repair order.'
     wizardStep.value = 1
@@ -2312,6 +2388,7 @@ function clearFilters() {
 }
 
 async function exportOrders() {
+  if (!canExport.value) return
   try {
     await downloadCsv('/repair-orders/export/csv', 'repair-orders.csv')
     toast.success('Repair orders exported')

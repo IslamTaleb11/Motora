@@ -1,7 +1,5 @@
-using BusinessLayer.Authorization;
 using BusinessLayer.DTOs.RepairOrderAmendments;
 using BusinessLayer.DTOs.Common;
-using BusinessLayer.Exceptions;
 using DataAccessLayer.Entities;
 using DataAccessLayer.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -17,30 +15,16 @@ public sealed class RepairOrderAmendmentService
     private readonly ServiceService _serviceService;
     private readonly VehicleRepairRepository _vehicleRepairRepository;
     private readonly GeneralSettingsService _generalSettingsService;
-    private readonly ICurrentUser _currentUser;
 
     public RepairOrderAmendmentService(RepairOrderAmendmentRepository repo, PartService partService,
         ServiceService serviceService, VehicleRepairRepository vehicleRepairRepository,
-        GeneralSettingsService generalSettingsService, ICurrentUser currentUser)
+        GeneralSettingsService generalSettingsService)
     {
         _repo = repo;
         _partService = partService;
         _serviceService = serviceService;
         _vehicleRepairRepository = vehicleRepairRepository;
         _generalSettingsService = generalSettingsService;
-        _currentUser = currentUser;
-    }
-
-    private bool IsMechanic => _currentUser.HasRole("Mechanic");
-
-    private async Task EnsureCanAccessRepairOrderAsync(int repairOrderId)
-    {
-        if (!IsMechanic)
-            return;
-
-        var employeeId = _currentUser.EmployeeId ?? throw new ForbiddenAccessException();
-        if (!await _repo.IsEmployeeAssignedToRepairOrderAsync(repairOrderId, employeeId))
-            throw new ForbiddenAccessException();
     }
 
     public async Task<bool> HasActiveWorkSessionsAsync(int repairOrderId)
@@ -237,14 +221,12 @@ public sealed class RepairOrderAmendmentService
         if (amendment is null)
             return null;
 
-        await EnsureCanAccessRepairOrderAsync(amendment.RepairOrderId);
         return await MapAsync(amendment);
     }
 
     public async Task<PagedResponseDTO<RepairOrderAmendmentReadDTO>?> GetByRepairOrderIdAsync(
         int repairOrderId, PagedRequestDTO query)
     {
-        await EnsureCanAccessRepairOrderAsync(repairOrderId);
 
         if (!await _repo.RepairOrderExistsAsync(repairOrderId))
             return null;
@@ -356,7 +338,6 @@ public sealed class RepairOrderAmendmentService
         if (assignment is null)
             return (RepairOrderAmendmentResponse.AssignmentNotFound, null);
 
-        await EnsureCanAccessRepairOrderAsync(assignment.AmendmentService.Amendment.RepairOrderId);
 
         return (RepairOrderAmendmentResponse.Success, new RepairOrderAmendmentServiceEmployeeReadDTO
             {

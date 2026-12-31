@@ -79,7 +79,7 @@
                   <span class="text-body-sm text-secondary">{{ form.isActive ? 'Eligible for automated purchase orders.' : 'Excluded from purchasing until reactivated.' }}</span>
                 </div>
               </div>
-              <button v-if="isEditing" class="flex h-8 items-center gap-1 rounded-lg px-space-sm text-label-md transition-colors disabled:cursor-not-allowed disabled:opacity-50" :class="form.isActive ? 'bg-error-container/40 text-error hover:bg-error-container/60' : 'bg-tertiary-fixed/50 text-tertiary hover:bg-tertiary-fixed'" type="button" :disabled="statusSaving" @click="toggleStatus">
+              <button v-if="isEditing && canEdit" class="flex h-8 items-center gap-1 rounded-lg px-space-sm text-label-md transition-colors disabled:cursor-not-allowed disabled:opacity-50" :class="form.isActive ? 'bg-error-container/40 text-error hover:bg-error-container/60' : 'bg-tertiary-fixed/50 text-tertiary hover:bg-tertiary-fixed'" type="button" :disabled="statusSaving" @click="toggleStatus">
                 <span class="material-symbols-outlined text-[16px]" :class="{ 'animate-spin': statusSaving }">{{ statusSaving ? 'progress_activity' : form.isActive ? 'toggle_off' : 'toggle_on' }}</span>
                 {{ statusSaving ? 'Updating...' : form.isActive ? 'Deactivate' : 'Activate' }}
               </button>
@@ -99,7 +99,7 @@
 
       <footer class="flex shrink-0 items-center justify-between gap-space-md border-t border-outline-variant/30 bg-surface-container-low p-space-lg">
         <button class="h-9 rounded-lg bg-surface-container-lowest px-space-lg text-label-lg text-on-surface transition-colors hover:bg-surface-container" type="button" @click="requestClose">{{ isView ? 'Close' : 'Cancel' }}</button>
-        <button v-if="!isView" class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="saving || loading || Boolean(loadError)">
+        <button v-if="!isView && canManage" class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-medium text-on-primary shadow-sm transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="saving || loading || Boolean(loadError)">
           <span class="material-symbols-outlined text-headline-md" :class="{ 'animate-spin': saving }">{{ saving ? 'progress_activity' : 'check' }}</span>
           {{ saving ? 'Saving...' : isEditing ? 'Save changes' : 'Save supplier' }}
         </button>
@@ -113,6 +113,8 @@ import { computed, reactive, ref, watch } from 'vue'
 import http from '../../api/http.js'
 import { toErrorMessage } from '../../api/auth.js'
 import { toast } from '../../composables/useToast.js'
+import { useCurrentUser } from '../../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../../permissions.js'
 
 const props = defineProps({
   open: { type: Boolean, default: false },
@@ -139,6 +141,10 @@ const saving = ref(false)
 const statusSaving = ref(false)
 let detailsRequestId = 0
 
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.SuppliersCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.SuppliersEdit))
+const canManage = computed(() => canCreate.value || canEdit.value)
 const supplierId = computed(() => props.supplier?.id ?? props.supplier?.Id ?? null)
 const isView = computed(() => props.mode === 'view')
 const isEditing = computed(() => props.mode === 'edit')
@@ -264,7 +270,7 @@ function validate() {
 }
 
 async function saveSupplier() {
-  if (saving.value || loading.value || isView.value) return
+  if (!(isCreating.value ? canCreate.value : canEdit.value) || saving.value || loading.value || isView.value) return
   const problem = validate()
   if (problem) {
     toast.error(problem)
@@ -299,7 +305,7 @@ async function saveSupplier() {
 }
 
 async function toggleStatus() {
-  if (statusSaving.value || saving.value || !isEditing.value) return
+  if (!canEdit.value || statusSaving.value || saving.value || !isEditing.value) return
   const id = supplierId.value
   if (id === null || id === undefined || id === '') return
 

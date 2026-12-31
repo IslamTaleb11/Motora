@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Swashbuckle.AspNetCore.Annotations;
 using Shared.Enums;
+using PresentationLayer.Helpers;
 
 namespace PresentationLayer.Controllers;
 
@@ -35,8 +36,10 @@ public sealed class RepairOrderAmendmentAdditionalHoursController : ControllerBa
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        var employeeId = int.Parse(User.FindFirst("employee_id")!.Value);
-        var response = await _service.CreateAsync(request, employeeId);
+        var employeeId = AuthenticatedUserClaims.GetEmployeeId(User);
+        if (!employeeId.HasValue)
+            return Unauthorized(new { Message = "Authenticated employee is required." });
+        var response = await _service.CreateAsync(request, employeeId.Value);
 
         return response switch
         {
@@ -65,8 +68,10 @@ public sealed class RepairOrderAmendmentAdditionalHoursController : ControllerBa
             return BadRequest(ModelState);
 
         request.RequestId = requestId;
-        var employeeId = int.Parse(User.FindFirst("employee_id")!.Value);
-        var response = await _service.ReviewAsync(request, employeeId);
+        var employeeId = AuthenticatedUserClaims.GetEmployeeId(User);
+        if (!employeeId.HasValue)
+            return Unauthorized(new { Message = "Authenticated employee is required." });
+        var response = await _service.ReviewAsync(request, employeeId.Value);
 
         return response switch
         {
@@ -93,7 +98,9 @@ public sealed class RepairOrderAmendmentAdditionalHoursController : ControllerBa
         if (!ModelState.IsValid)
             return BadRequest(ModelState);
 
-        return Ok(await _service.GetRequestsAsync(query));
+        return Ok(await _service.GetRequestsAsync(query,
+            User.IsInRole(nameof(RoleEnum.Mechanic)) ? AuthenticatedUserClaims.GetEmployeeId(User) : null,
+            AuthenticatedUserClaims.GetUserId(User)));
     }
 
     [HttpGet("Statistics")]
@@ -107,7 +114,8 @@ public sealed class RepairOrderAmendmentAdditionalHoursController : ControllerBa
     [Authorize(Policy = Permissions.ExtraHoursView)]
     public async Task<IActionResult> Statistics()
     {
-        return Ok(await _service.GetStatisticsAsync());
+        return Ok(await _service.GetStatisticsAsync(User.IsInRole(nameof(RoleEnum.Mechanic)) ? AuthenticatedUserClaims.GetEmployeeId(User) : null,
+            AuthenticatedUserClaims.GetUserId(User)));
     }
 
     [HttpGet("assignment/{assignmentId:int}")]
@@ -121,7 +129,10 @@ public sealed class RepairOrderAmendmentAdditionalHoursController : ControllerBa
     [Authorize(Policy = Permissions.ExtraHoursView)]
     public async Task<IActionResult> Get(int assignmentId)
     {
-        var result = await _service.GetAsync(assignmentId);
+        var employeeId = User.IsInRole(nameof(RoleEnum.Mechanic))
+            ? AuthenticatedUserClaims.GetEmployeeId(User)
+            : null;
+        var result = await _service.GetAsync(assignmentId, employeeId);
         return result.Response switch
         {
             RepairOrderAmendmentResponse.Success => Ok(result.Items),

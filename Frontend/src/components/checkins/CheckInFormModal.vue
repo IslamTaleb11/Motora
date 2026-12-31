@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" @click.self="requestClose">
+  <div v-if="open && canManage" class="fixed inset-0 z-[80] flex items-center justify-center bg-inverse-surface/40 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" @click.self="requestClose">
     <section class="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-xl bg-surface-container-lowest shadow-2xl">
       <header class="flex items-center justify-between gap-space-md border-b border-outline-variant/30 bg-surface-container-low p-space-lg">
         <div class="flex items-center gap-space-sm">
@@ -19,7 +19,7 @@
         <div class="grid gap-space-md sm:grid-cols-2">
           <div class="sm:col-span-2">
             <p class="mb-1.5 text-label-md font-semibold text-on-surface">Customer *</p>
-            <AppointmentCustomerPicker :model-value="selectedCustomer" :disabled="hasAppointment || isEditing" @update:model-value="handleCustomerSelection" />
+            <AppointmentCustomerPicker v-if="canViewCustomers" :model-value="selectedCustomer" :disabled="hasAppointment || isEditing" @update:model-value="handleCustomerSelection" />
           </div>
           <div>
             <label class="text-label-md font-semibold text-on-surface">Customer vehicle *
@@ -91,7 +91,7 @@
               <div v-for="image in damageImages" :key="`saved-${image.id}`" class="group relative aspect-square overflow-hidden rounded-lg bg-surface-container-low ring-1 ring-outline-variant/40">
                 <img v-if="image.url" :src="image.url" :alt="image.description || 'Damage photo'" class="h-full w-full object-cover" />
                 <div v-else class="flex h-full w-full items-center justify-center px-1 text-center text-label-sm text-secondary">Unavailable</div>
-                <button class="absolute right-1 top-1 hidden rounded-full bg-inverse-surface/70 p-1 text-white group-hover:block disabled:opacity-50" type="button" :disabled="deletingImage || saving" aria-label="Remove photo" @click="removeDamageImage(image)">
+                <button v-if="canDeleteImage" class="absolute right-1 top-1 hidden rounded-full bg-inverse-surface/70 p-1 text-white group-hover:block disabled:opacity-50" type="button" :disabled="deletingImage || saving" aria-label="Remove photo" @click="removeDamageImage(image)">
                   <span class="material-symbols-outlined text-[16px]">delete</span>
                 </button>
               </div>
@@ -113,7 +113,7 @@
         </div>
         <div class="flex justify-end gap-space-sm border-t border-outline-variant/30 pt-space-md">
           <button class="h-9 rounded-lg bg-surface-container-low px-space-md text-label-lg text-on-surface hover:bg-surface-container disabled:cursor-not-allowed disabled:opacity-50" type="button" :disabled="saving" @click="requestClose">Cancel</button>
-          <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-semibold text-on-primary hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="saving">
+          <button class="flex h-9 items-center gap-1.5 rounded-lg bg-primary px-space-lg text-label-lg font-semibold text-on-primary hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-50" type="submit" :disabled="!(isEditing ? canEdit : canCreate) || saving">
             <span v-if="saving" class="material-symbols-outlined animate-spin text-headline-sm">progress_activity</span>
             <span v-else class="material-symbols-outlined text-headline-sm">check</span>
             {{ saving ? 'Saving...' : isEditing ? 'Save Changes' : 'Complete Check-In' }}
@@ -129,6 +129,8 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import http from '../../api/http.js'
 import { toErrorMessage } from '../../api/auth.js'
 import { toast } from '../../composables/useToast.js'
+import { useCurrentUser } from '../../composables/useCurrentUser.js'
+import { PERMISSIONS } from '../../permissions.js'
 import AppointmentCustomerPicker from '../customers/AppointmentCustomerPicker.vue'
 import {
   formatDate as formatConfiguredDate,
@@ -145,6 +147,16 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'saved'])
+const { hasPermission } = useCurrentUser()
+const canCreate = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsCreate))
+const canEdit = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsEdit))
+const canDeleteImage = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsDelete))
+const canManage = computed(() => canCreate.value || canEdit.value)
+const canViewCustomers = computed(() => hasPermission(PERMISSIONS.CustomersView))
+const canViewCustomerVehicles = computed(() => hasPermission(PERMISSIONS.CustomerVehiclesView))
+const canViewAppointments = computed(() => hasPermission(PERMISSIONS.AppointmentsView))
+const canViewComplaints = computed(() => hasPermission(PERMISSIONS.CustomerComplaintsView))
+const canViewCheckIns = computed(() => hasPermission(PERMISSIONS.VehicleCheckInsView))
 
 const isEditing = computed(() => Boolean(props.checkIn))
 const checkInId = computed(() => props.checkIn?.id ?? props.checkIn?.Id ?? null)
@@ -233,6 +245,7 @@ function resetState() {
 
 function initialize() {
   resetState()
+  if (!canManage.value) return
 
   if (!props.checkIn) {
     loadComplaints()
@@ -283,7 +296,7 @@ function initialize() {
 watch(
   () => props.open,
   (open) => {
-    if (open) initialize()
+    if (open && canManage.value) initialize()
     else resetState()
   },
   { immediate: true },
@@ -297,6 +310,7 @@ function requestClose() {
 }
 
 function handleCustomerSelection(customer) {
+  if (!canManage.value) return
   selectedCustomer.value = customer
   form.value.customerId = customer?.id === null || customer?.id === undefined ? '' : String(customer.id)
   form.value.vehicleId = ''
@@ -364,6 +378,10 @@ function isAppointmentUsed(appointmentId) {
 }
 
 async function loadUsedAppointmentIds(excludeAppointmentId = null) {
+  if (!canViewCheckIns.value) {
+    usedAppointmentIds.value = []
+    return
+  }
   try {
     const response = await http.get('/vehicle-check-ins/appointments/used')
     const payload = Array.isArray(response.data)
@@ -421,7 +439,7 @@ function removePendingImage(index) {
 }
 
 async function removeDamageImage(image) {
-  if (!isEditing.value || deletingImage.value || saving.value) return
+  if (!canDeleteImage.value || !isEditing.value || deletingImage.value || saving.value) return
   deletingImage.value = true
   try {
     await http.delete(`/vehicle-check-ins/${checkInId.value}/damage-images/${image.id}`)
@@ -435,6 +453,7 @@ async function removeDamageImage(image) {
 }
 
 async function uploadPendingImages(checkInIdentifier) {
+  if (!canEdit.value) return { failed: 0, total: 0 }
   const items = [...pendingImages.value]
   if (!items.length) return { failed: 0, total: 0 }
   if (!checkInIdentifier) return { failed: items.length, total: items.length }
@@ -530,6 +549,12 @@ function normalizeComplaint(record, index) {
 }
 
 async function loadCustomerVehicles() {
+  if (!canManage.value || !canViewCustomerVehicles.value) {
+    vehicles.value = []
+    vehiclesLoading.value = false
+    vehiclesError.value = ''
+    return
+  }
   const requestId = ++vehiclesRequestId
   const customerId = form.value.customerId
   form.value.vehicleId = ''
@@ -570,6 +595,12 @@ async function loadCustomerVehicles() {
 }
 
 async function loadConfirmedAppointments() {
+  if (!canManage.value || !canViewAppointments.value) {
+    confirmedAppointments.value = []
+    appointmentsLoading.value = false
+    appointmentsError.value = ''
+    return
+  }
   const requestId = ++appointmentsRequestId
   const customerId = form.value.customerId
   confirmedAppointments.value = []
@@ -612,6 +643,12 @@ async function loadConfirmedAppointments() {
 }
 
 async function loadComplaints() {
+  if (!canManage.value || !canViewComplaints.value) {
+    complaints.value = []
+    complaintsLoading.value = false
+    complaintsError.value = ''
+    return
+  }
   const requestId = ++complaintsRequestId
   complaintsLoading.value = true
   complaintsError.value = ''
@@ -647,7 +684,7 @@ async function loadComplaints() {
 }
 
 async function saveCheckIn() {
-  if (saving.value) return
+  if (!(isEditing.value ? canEdit.value : canCreate.value) || saving.value) return
   const customerId = Number(form.value.customerId)
   const vehicleId = Number(form.value.vehicleId)
   const appointmentId = form.value.appointmentId ? Number(form.value.appointmentId) : null
